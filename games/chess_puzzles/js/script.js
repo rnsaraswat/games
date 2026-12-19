@@ -140,7 +140,7 @@ let difficulty;
   if (!Array.isArray(puzzles) || puzzles.length === 0) {
     container.innerHTML =
       '<p style="grid-column:1/-1;color:#c62828;">' +
-      'Puzzles not loafded, check puzzles.json or app.js' +
+      'Puzzles not loaded, check puzzles.json or app.js' +
       '</p>';
 
     console.error("Puzzle list Empty or No Array", puzzles);

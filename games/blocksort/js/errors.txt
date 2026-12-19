@@ -1,0 +1,54 @@
+errors
+Chess
+heading - mobile ok, computer ok
+Rules ka heading blue/orange main nahi dikh raha hai
+
+
+Five in a row
+heading - mobile ok, computer ok
+Rules ka heading blue/orange main nahi dikh raha hai
+
+
+checkmate in 1 move
+heading - mobile ok, computer ok
+rules - not requied 
+Pause - mobile ok, computer ok
+levels - levels popup main heading ko color nahi dikh raha hai, 
+
+Tic tac toe
+heading - mobile computer dono amin blue/orange theme main heading ka color sahi nhi hai
+rules - mobile ok, computer ok,  Rules ka heading center main nahi hai
+pause - not required (no timer)
+
+Reversi
+heading - mobile ok, computer ok
+rules - mobile ok, computer ok
+Pause - mobile ok, computer ok
+
+Connect 4
+heading - mobile ok, computer ok (heading dono main icon nahi hai)
+rules - not requied (disply in main screen)
+pause - not required (no timer)
+Computer main board ki last row nahi dikh rahi hai, bottom overflowed by 76 pixels aa raha hai, mobile main sahi hai
+disc ko 3d dikhana hai
+
+master mind
+heading - mobile ok, computer ok (heading dono main icon nahi hai)
+rules - mobile ok, computer ok (computer main width 95% karni hai)
+Pause button lagana hai
+
+Sudoku
+heading - mobile ok, computer ok
+rules - mobile ok, computer main rules ki width ko window ki ki width se baut kam hai
+pause - mobeil ok, computer ok
+computer main side main button par Right over flowed by (vertical) likh aa rah hai
+
+Block sort
+heading - mobile ok, computer ok
+rules - mobile ok, computer main width kam hai (screen 95% karna hai)
+Pause - mobile or computer dono main screen ka 95% karna hai
+
+Water sort
+heading - mobile ok, computer ok
+rules - mobile or computer main width kam hai (screen 95% karna hai), blue/orange theme main heading nahi dikha raha hia or center main bhi nahi hai
+Pause - mobile or computer dono main screen ka 95% karna hai
