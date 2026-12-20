@@ -150,7 +150,7 @@
     <script type="module" src="../../leaderboard/feedback-ui.js"></script>
     <script type="module" src="../../leaderboard/feedback-firestore.js"></script>
     <script type="module" src="../../leaderboard/reply-popup.js"></script>
-  
+
     <script type="module" src="../../leaderboard/firebasegbleaderboard.js"></script>
     <script type="module" src="../../leaderboard/lcleaderboard.js"></script>
     <script type="module" src="js/rules.js"></script>
@@ -226,7 +226,7 @@
                 document.getElementById("lcLeaderboardModal").style.display = 'none';
             });
 
-            function openFBFeedbackV2() {
+        function openFBFeedbackV2() {
             const modal = document.getElementById("FB-feedbackModal");
             if (!modal) {
                 console.error("FB-feedbackModal not found");
@@ -258,7 +258,7 @@
                 modal.style.display = "none";
             })
             .catch(error => {
-                console.error("Feedback V2 load error:",error);
+                console.error("Feedback V2 load error:", error);
             });
 
         (async () => {

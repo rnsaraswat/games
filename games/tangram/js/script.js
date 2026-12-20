@@ -1,0 +1,795 @@
+// import { startTimer, seconds, minutes, hours, timerInterval, elapsedTime  } from './timer.js';
+import { launchFireworks, showWinText } from './fireworks.js';
+import { playSound } from './sound.js';
+import { shareScore } from './share.js';
+import { lcrenderLeaderboard, lcsaveToLeaderboard } from '../../../leaderboard/lcleaderboard.js';
+// to add firebase leaderboard
+import { db } from "../../../leaderboard/firebase-config.js";
+import { addDoc, collection, serverTimestamp } from
+    "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+export const modeEl = document.getElementById('mode');
+export const difficultyEl = document.getElementById('difficulty');
+export let timer = false;
+export let winnerName;
+export let gameName = 'tangram';
+export let score = 0;
+// --- Web Audio API Sound Effects Engine (Zero External Files Needed) ---
+const SoundFX = (() => {
+    let ctx = null;
+    let muted = localStorage.getItem("tangram_muted") === "true";
+
+    function getContext() {
+        if (!ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) ctx = new AudioCtx();
+        }
+        if (ctx && ctx.state === "suspended") {
+            ctx.resume();
+        }
+        return ctx;
+    }
+
+    function playTone({ freq = 440, endFreq = null, duration = 0.08, type = "sine", volume = 0.15, delay = 0 }) {
+        if (muted) return;
+        const audio = getContext();
+        if (!audio) return;
+
+        const now = audio.currentTime + delay;
+        const osc = audio.createOscillator();
+        const gain = audio.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq !== null) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(endFreq, 20), now + duration);
+        }
+
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(audio.destination);
+
+        osc.start(now);
+        osc.stop(now + duration);
+    }
+
+    return {
+        isMuted: () => muted,
+        toggleMute() {
+            muted = !muted;
+            localStorage.setItem("tangram_muted", muted);
+            if (!muted) this.buttonClick();
+            return muted;
+        },
+        // 1. General UI Button Click
+        buttonClick() {
+            playTone({ freq: 520, endFreq: 380, duration: 0.055, type: "triangle", volume: 0.14 });
+        },
+        // 2. Dropdown Open Click
+        dropdownClick() {
+            playTone({ freq: 420, endFreq: 480, duration: 0.05, type: "sine", volume: 0.12 });
+        },
+        // 3. Dropdown Item Select
+        dropdownSelect() {
+            playTone({ freq: 480, endFreq: 660, duration: 0.08, type: "triangle", volume: 0.15 });
+        },
+        // 4. Piece Pick Up
+        piecePickup() {
+            playTone({ freq: 300, endFreq: 420, duration: 0.05, type: "sine", volume: 0.1 });
+        },
+        // 5. Piece Snap to Corner/Edge
+        pieceSnap() {
+            playTone({ freq: 680, endFreq: 920, duration: 0.07, type: "sine", volume: 0.18 });
+        },
+        // 6. Piece Rotate (-45 / +45)
+        pieceRotate() {
+            playTone({ freq: 360, endFreq: 540, duration: 0.07, type: "triangle", volume: 0.14 });
+        },
+        // 7. Piece Flip
+        pieceFlip() {
+            playTone({ freq: 580, endFreq: 310, duration: 0.09, type: "sine", volume: 0.15 });
+        },
+        // 8. Level Win Fanfare
+        levelWin() {
+            const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
+            notes.forEach((n, idx) => {
+                playTone({
+                    freq: n,
+                    duration: idx === notes.length - 1 ? 0.35 : 0.14,
+                    type: "triangle",
+                    volume: 0.18,
+                    delay: idx * 0.09
+                });
+            });
+        }
+    };
+})();
+
+// --- System-Clock Timer & Pause Controller ---
+const timerDisplay = document.getElementById("timerDisplay");
+const pauseModal = document.getElementById("pauseModal");
+const pausedElapsedText = document.getElementById("pausedElapsedText");
+
+let timerInterval = null;
+let timerStartTimestamp = 0;
+let accumulatedElapsedMs = 0;
+let isGamePaused = false;
+let isLevelFinished = false;
+
+function formatElapsedTime(ms) {
+    const totalSeconds = Math.floor(ms / 1000);
+    const mins = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
+    const secs = String(totalSeconds % 60).padStart(2, "0");
+    return `${mins}:${secs}`;
+}
+
+function getCurrentElapsedMs() {
+    if (isGamePaused || isLevelFinished) {
+        return accumulatedElapsedMs;
+    }
+    return accumulatedElapsedMs + (Date.now() - timerStartTimestamp);
+}
+
+function updateTimerUI() {
+    timerDisplay.textContent = `⏱ ${formatElapsedTime(getCurrentElapsedMs())}`;
+}
+
+function resetAndStartTimer() {
+    clearInterval(timerInterval);
+    accumulatedElapsedMs = 0;
+    isGamePaused = false;
+    isLevelFinished = false;
+    timerStartTimestamp = Date.now();
+    updateTimerUI();
+    timerInterval = setInterval(updateTimerUI, 250);
+}
+
+function pauseGame() {
+    if (isGamePaused || isLevelFinished) return;
+    SoundFX.buttonClick();
+    accumulatedElapsedMs += Date.now() - timerStartTimestamp;
+    isGamePaused = true;
+    clearInterval(timerInterval);
+    draggingPiece = null;
+
+    const formatted = formatElapsedTime(accumulatedElapsedMs);
+    timerDisplay.textContent = `⏱ ${formatted}`;
+    pausedElapsedText.textContent = formatted;
+    pauseModal.classList.remove("hidden");
+}
+
+function resumeGame() {
+    if (!isGamePaused) return;
+    SoundFX.buttonClick();
+    isGamePaused = false;
+    timerStartTimestamp = Date.now();
+    pauseModal.classList.add("hidden");
+    updateTimerUI();
+    resetAndStartTimer()
+    timerInterval = setInterval(updateTimerUI, 250);
+}
+
+function stopTimerOnWin() {
+    if (isLevelFinished) return;
+    accumulatedElapsedMs += Date.now() - timerStartTimestamp;
+    isLevelFinished = true;
+    clearInterval(timerInterval);
+    updateTimerUI();
+}
+
+// Pause & Resume Button Listeners
+document.getElementById("pauseBtn").addEventListener("click", pauseGame);
+document.getElementById("resumeBtn").addEventListener("click", resumeGame);
+
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+const difficultySelect = document.getElementById("difficultySelect");
+const currentLevelBadge = document.getElementById("currentLevelBadge");
+const winBanner = document.getElementById("winBanner");
+const levelModal = document.getElementById("levelModal");
+const modalTitle = document.getElementById("modalTitle");
+const levelGrid = document.getElementById("levelGrid");
+
+const UNIT = 42;
+const SNAP_THRESHOLD = 18;
+const STORAGE_KEY = "tangram_progress_v1";
+
+const PIECE_DEFS = {
+    large_tri_1: { color: "#ef4444", pts: [[0, 0], [4, 0], [2, 2]] },
+    large_tri_2: { color: "#3b82f6", pts: [[0, 0], [4, 0], [2, 2]] },
+    medium_tri: { color: "#10b981", pts: [[0, 0], [2, 0], [2, 2]] },
+    small_tri_1: { color: "#f59e0b", pts: [[0, 0], [2, 0], [1, 1]] },
+    small_tri_2: { color: "#8b5cf6", pts: [[0, 0], [2, 0], [1, 1]] },
+    square: { color: "#ec4899", pts: [[0, 0], [1, 1], [0, 2], [-1, 1]] },
+    parallelogram: { color: "#06b6d4", pts: [[0, 0], [2, 0], [3, 1], [1, 1]] }
+};
+
+// Progress structure saved in localStorage per difficulty
+let progress = loadProgress();
+
+function loadProgress() {
+    const defaultData = {
+        easy: { passed: [], unlockedIndex: 0 },
+        medium: { passed: [], unlockedIndex: 0 },
+        hard: { passed: [], unlockedIndex: 0 },
+        expert: { passed: [], unlockedIndex: 0 }
+    };
+    try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultData;
+        const parsed = JSON.parse(raw);
+        return { ...defaultData, ...parsed };
+    } catch {
+        return defaultData;
+    }
+}
+
+function saveProgress() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+}
+
+let allLevels = [];
+let filteredLevels = [];
+let currentDifficulty = "easy";
+let currentLevelIndex = 0;
+let currentLevel = null;
+
+let targetScreenPoly = [];
+let targetOrigin = { x: 0, y: 0 };
+
+let pieces = [];
+let selectedPiece = null;
+let draggingPiece = null;
+let dragOffset = { x: 0, y: 0 };
+let showHint = false;
+
+// async function initGame() {
+//     try {
+//         const res = await fetch("tangram_levels.json");
+//         const data = await res.json();
+//         allLevels = data.levels || [];
+//         selectDifficulty("easy");
+//     } catch (err) {
+//         console.error("JSON load error:", err);
+//         alert("tangram_levels.json load nahi ho paayi. Local server par run karein.");
+//     }
+// }
+
+async function initGame() {
+    try {
+        const res = await fetch("tangram_levels.json", { cache: "no-store" });
+        const data = await res.json();
+        allLevels = data.levels || [];
+        selectDifficulty("easy");
+    } catch (err) {
+        console.error("JSON load error:", err);
+    }
+}
+
+function selectDifficulty(diff) {
+    currentDifficulty = diff;
+    difficultySelect.value = diff;
+    filteredLevels = allLevels.filter(l => l.difficulty === diff);
+
+    if (filteredLevels.length === 0) return;
+
+    // Automatically open the latest unlocked level for this difficulty
+    const diffProg = progress[diff];
+    const startIdx = Math.min(diffProg.unlockedIndex, filteredLevels.length - 1);
+    loadLevel(startIdx);
+}
+
+function loadLevel(index) {
+    currentLevelIndex = index;
+    currentLevel = filteredLevels[index];
+    winBanner.classList.add("hidden");
+    levelModal.classList.add("hidden");
+    showHint = false;
+    resetAndStartTimer();
+
+    const isPassed = progress[currentDifficulty].passed.includes(currentLevel.id);
+    const labelDiff = currentDifficulty.charAt(0).toUpperCase() + currentDifficulty.slice(1);
+    currentLevelBadge.textContent = `${labelDiff} • Level ${index + 1}${isPassed ? " ✓" : ""}`;
+
+    const rawPoly = currentLevel.target_polygon;
+    const maxX = Math.max(...rawPoly.map(p => p[0]));
+    const maxY = Math.max(...rawPoly.map(p => p[1]));
+
+    targetOrigin = {
+        x: Math.round((canvas.width - maxX * UNIT) / 2),
+        y: Math.round((360 - maxY * UNIT) / 2) + 20
+    };
+
+    targetScreenPoly = rawPoly.map(([ux, uy]) => [
+        targetOrigin.x + ux * UNIT,
+        targetOrigin.y + uy * UNIT
+    ]);
+
+    const keys = Object.keys(PIECE_DEFS);
+    pieces = keys.map((key, i) => ({
+        name: key,
+        color: PIECE_DEFS[key].color,
+        basePts: PIECE_DEFS[key].pts,
+        x: 90 + i * 100,
+        y: 490,
+        angle: 0,
+        flip: false
+    }));
+
+    // Custom non-overlapping X, Y positions inside the 800px wide bottom tray
+    const TRAY_SPAWN = {
+        large_tri_1: { x: 25, y: 435 }, // Width: 168px (25 to 193)
+        large_tri_2: { x: 205, y: 435 }, // Width: 168px (205 to 373)
+        medium_tri: { x: 385, y: 435 }, // Width: 84px  (385 to 469)
+        small_tri_1: { x: 485, y: 445 }, // Width: 84px  (485 to 569)
+        small_tri_2: { x: 580, y: 445 }, // Width: 84px  (580 to 664)
+        square: { x: 720, y: 435 }, // Width: 84px  (678 to 762, centered at 720)
+        parallelogram: { x: 335, y: 540 }  // Second row center (Width: 126px)
+    };
+
+    // const keys = Object.keys(PIECE_DEFS);
+    pieces = keys.map(key => ({
+        name: key,
+        color: PIECE_DEFS[key].color,
+        basePts: PIECE_DEFS[key].pts,
+        x: TRAY_SPAWN[key].x,
+        y: TRAY_SPAWN[key].y,
+        angle: 0,
+        flip: false
+    }));
+
+    selectedPiece = pieces[0];
+    draw();
+}
+
+function renderLevelGrid() {
+    const labelDiff = currentDifficulty.charAt(0).toUpperCase() + currentDifficulty.slice(1);
+    const diffProg = progress[currentDifficulty];
+    modalTitle.textContent = `${labelDiff} Levels (${diffProg.passed.length}/${filteredLevels.length} Passed)`;
+    levelGrid.innerHTML = "";
+
+    filteredLevels.forEach((lvl, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "lvl-btn";
+        if (idx === currentLevelIndex) {
+            btn.classList.add("active-playing");
+        }
+
+        const isPassed = diffProg.passed.includes(lvl.id);
+        const isUnlocked = idx <= diffProg.unlockedIndex;
+
+        if (isPassed) {
+            // Green & Clickable
+            btn.classList.add("passed");
+            btn.innerHTML = `<span>${idx + 1}</span><small>✓</small>`;
+            // btn.addEventListener("click", () => loadLevel(idx));
+            btn.addEventListener("click", () => {
+                SoundFX.buttonClick();
+                loadLevel(idx);
+            });
+        } else if (isUnlocked) {
+            // Orange & Clickable
+            btn.classList.add("unlocked");
+            btn.innerHTML = `<span>${idx + 1}</span><small>Play</small>`;
+            // btn.addEventListener("click", () => loadLevel(idx));
+            btn.addEventListener("click", () => {
+                SoundFX.buttonClick();
+                loadLevel(idx);
+            });
+        } else {
+            // Gray, Lock Icon & Not Clickable
+            btn.classList.add("locked");
+            btn.disabled = true;
+            btn.innerHTML = `<span>🔒</span><small>${idx + 1}</small>`;
+        }
+
+        levelGrid.appendChild(btn);
+    });
+}
+
+function markCurrentLevelComplete() {
+    const diffProg = progress[currentDifficulty];
+    if (!diffProg.passed.includes(currentLevel.id)) {
+        diffProg.passed.push(currentLevel.id);
+    }
+    if (currentLevelIndex + 1 > diffProg.unlockedIndex) {
+        diffProg.unlockedIndex = Math.min(currentLevelIndex + 1, filteredLevels.length - 1);
+    }
+    saveProgress();
+
+    const labelDiff = currentDifficulty.charAt(0).toUpperCase() + currentDifficulty.slice(1);
+    currentLevelBadge.textContent = `${labelDiff} • Level ${currentLevelIndex + 1} ✓`;
+}
+
+// --- Geometry, Snapping & SAT Overlap Detection ---
+function getWorldVertices(piece) {
+    const rad = (piece.angle * Math.PI) / 180;
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+
+    return piece.basePts.map(([bx, by]) => {
+        const fx = piece.flip ? -bx : bx;
+        const rx = (fx * cos - by * sin) * UNIT + piece.x;
+        const ry = (fx * sin + by * cos) * UNIT + piece.y;
+        return [rx, ry];
+    });
+}
+
+function pointInPolygon(px, py, poly) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [xi, yi] = poly[i];
+        const [xj, yj] = poly[j];
+        const intersect = ((yi > py) !== (yj > py)) &&
+            (px < ((xj - xi) * (py - yi)) / (yj - yi + 1e-10) + xi);
+        if (intersect) inside = !inside;
+    }
+    return inside;
+}
+
+function isPointInsideOrOnEdge(px, py, poly, edgeTol = 3.0) {
+    if (pointInPolygon(px, py, poly)) return true;
+    for (let i = 0; i < poly.length; i++) {
+        const [x1, y1] = poly[i];
+        const [x2, y2] = poly[(i + 1) % poly.length];
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const lenSq = dx * dx + dy * dy;
+        if (lenSq === 0) continue;
+        const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+        const projX = x1 + t * dx;
+        const projY = y1 + t * dy;
+        if (Math.hypot(px - projX, py - projY) <= edgeTol) return true;
+    }
+    return false;
+}
+
+function getEdges(poly) {
+    const edges = [];
+    for (let i = 0; i < poly.length; i++) {
+        const p1 = poly[i];
+        const p2 = poly[(i + 1) % poly.length];
+        edges.push([p2[0] - p1[0], p2[1] - p1[1]]);
+    }
+    return edges;
+}
+
+function projectPolygon(poly, axis) {
+    let min = Infinity;
+    let max = -Infinity;
+    for (const [x, y] of poly) {
+        const proj = x * axis[0] + y * axis[1];
+        if (proj < min) min = proj;
+        if (proj > max) max = proj;
+    }
+    return [min, max];
+}
+
+function polygonsOverlapSAT(polyA, polyB, tolerance = 2.5) {
+    const edges = [...getEdges(polyA), ...getEdges(polyB)];
+    for (const [ex, ey] of edges) {
+        const len = Math.hypot(ex, ey);
+        if (len < 1e-6) continue;
+        const axis = [-ey / len, ex / len];
+        const [minA, maxA] = projectPolygon(polyA, axis);
+        const [minB, maxB] = projectPolygon(polyB, axis);
+        if (Math.min(maxA, maxB) - Math.max(minA, minB) <= tolerance) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function hasAnyPieceOverlap() {
+    const polys = pieces.map(p => getWorldVertices(p));
+    for (let i = 0; i < polys.length; i++) {
+        for (let j = i + 1; j < polys.length; j++) {
+            if (polygonsOverlapSAT(polys[i], polys[j], 2.5)) return true;
+        }
+    }
+    return false;
+}
+
+function snapPiece(piece) {
+    const myVerts = getWorldVertices(piece);
+    const snapTargets = [...targetScreenPoly];
+    pieces.forEach(other => {
+        if (other !== piece) snapTargets.push(...getWorldVertices(other));
+    });
+
+    let bestDist = SNAP_THRESHOLD;
+    let shiftX = 0;
+    let shiftY = 0;
+
+    for (const [mx, my] of myVerts) {
+        for (const [tx, ty] of snapTargets) {
+            const dist = Math.hypot(tx - mx, ty - my);
+            if (dist < bestDist) {
+                bestDist = dist;
+                shiftX = tx - mx;
+                shiftY = ty - my;
+            }
+        }
+    }
+
+    piece.x += shiftX;
+    piece.y += shiftY;
+
+    if (shiftX !== 0 || shiftY !== 0) {
+        piece.x += shiftX;
+        piece.y += shiftY;
+        SoundFX.pieceSnap();
+    }
+}
+
+function checkWin() {
+    if (hasAnyPieceOverlap()) return false;
+
+    for (const piece of pieces) {
+        const verts = getWorldVertices(piece);
+        const cx = verts.reduce((s, v) => s + v[0], 0) / verts.length;
+        const cy = verts.reduce((s, v) => s + v[1], 0) / verts.length;
+
+        if (!isPointInsideOrOnEdge(cx, cy, targetScreenPoly)) return false;
+
+        for (const [vx, vy] of verts) {
+            if (!isPointInsideOrOnEdge(vx, vy, targetScreenPoly)) return false;
+            const midX = (cx + vx) / 2;
+            const midY = (cy + vy) / 2;
+            if (!isPointInsideOrOnEdge(midX, midY, targetScreenPoly)) return false;
+        }
+    }
+
+    markCurrentLevelComplete();
+    stopTimerOnWin();
+    SoundFX.levelWin();
+    launchFireworks();
+    // launchConfetti()
+    setTimeout(() => {
+        shareScore(gameName, score);
+    }, 5000);
+    winBanner.classList.remove("hidden");
+    return true;
+}
+
+function drawPolygon(pts, fillStyle, strokeStyle = "#0f172a", lineWidth = 2, dashed = false) {
+    ctx.save();
+    ctx.beginPath();
+    if (dashed) ctx.setLineDash([6, 6]);
+    pts.forEach(([x, y], i) => {
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+    });
+    ctx.closePath();
+    if (fillStyle) {
+        ctx.fillStyle = fillStyle;
+        ctx.fill();
+    }
+    if (strokeStyle) {
+        ctx.strokeStyle = strokeStyle;
+        ctx.lineWidth = lineWidth;
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // 1. Target silhouette
+    drawPolygon(targetScreenPoly, "#0f172a", "#38bdf8", 3);
+
+    // 2. Hint outlines
+    if (showHint && currentLevel.solution) {
+        currentLevel.solution.forEach(sol => {
+            const hintPts = sol.vertices.map(([ux, uy]) => [
+                targetOrigin.x + ux * UNIT,
+                targetOrigin.y + uy * UNIT
+            ]);
+            drawPolygon(hintPts, null, "rgba(255,255,255,0.45)", 1.5, true);
+        });
+    }
+
+    // 3. Tray divider
+    ctx.strokeStyle = "#334155";
+    ctx.beginPath();
+    ctx.moveTo(20, 410);
+    ctx.lineTo(canvas.width - 20, 410);
+    ctx.stroke();
+
+    // 4. Pieces with overlap warning outline
+    const allWorldPolys = pieces.map(p => getWorldVertices(p));
+    pieces.forEach((piece, idx) => {
+        const verts = allWorldPolys[idx];
+        const isSelected = piece === selectedPiece;
+        const isOverlapping = allWorldPolys.some(
+            (otherVerts, j) => idx !== j && polygonsOverlapSAT(verts, otherVerts, 2.5)
+        );
+
+        const strokeColor = isOverlapping
+            ? "#ff0055"
+            : isSelected
+                ? "#ffffff"
+                : "#0f172a";
+
+        drawPolygon(verts, piece.color, strokeColor, isSelected || isOverlapping ? 3 : 1.5);
+    });
+}
+
+// Pointer Events
+function getPointerPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    return {
+        x: (e.clientX - rect.left) * scaleX,
+        y: (e.clientY - rect.top) * scaleY
+    };
+}
+
+canvas.addEventListener("pointerdown", e => {
+    if (isGamePaused) return;
+    const pos = getPointerPos(e);
+    for (let i = pieces.length - 1; i >= 0; i--) {
+        const p = pieces[i];
+        if (pointInPolygon(pos.x, pos.y, getWorldVertices(p))) {
+            selectedPiece = p;
+            draggingPiece = p;
+            dragOffset = { x: pos.x - p.x, y: pos.y - p.y };
+            pieces.splice(i, 1);
+            pieces.push(p);
+            draw();
+            SoundFX.piecePickup()
+            return;
+        }
+    }
+});
+
+canvas.addEventListener("pointermove", e => {
+    if (!draggingPiece) return;
+    const pos = getPointerPos(e);
+    draggingPiece.x = pos.x - dragOffset.x;
+    draggingPiece.y = pos.y - dragOffset.y;
+    draw();
+});
+
+canvas.addEventListener("pointerup", () => {
+    if (!draggingPiece) return;
+    snapPiece(draggingPiece);
+    draggingPiece = null;
+    draw();
+    checkWin();
+});
+
+// Sound Mute/Unmute Toggle
+const soundToggleBtn = document.getElementById("soundToggleBtn");
+soundToggleBtn.textContent = SoundFX.isMuted() ? "🔇" : "🔊";
+soundToggleBtn.addEventListener("click", () => {
+    const isMuted = SoundFX.toggleMute();
+    soundToggleBtn.textContent = isMuted ? "🔇" : "🔊";
+});
+
+// Controls & Modal Events
+document.getElementById("rotateLeftBtn").addEventListener("click", () => {
+    if (!selectedPiece) return;
+    SoundFX.pieceRotate();
+    selectedPiece.angle = (selectedPiece.angle - 45 + 360) % 360;
+    snapPiece(selectedPiece);
+    draw();
+    checkWin();
+});
+
+document.getElementById("rotateRightBtn").addEventListener("click", () => {
+    if (!selectedPiece) return;
+    SoundFX.pieceRotate();
+    selectedPiece.angle = (selectedPiece.angle + 45) % 360;
+    snapPiece(selectedPiece);
+    draw();
+    checkWin();
+});
+
+document.getElementById("flipBtn").addEventListener("click", () => {
+    if (!selectedPiece) return;
+    SoundFX.pieceFlip();
+    selectedPiece.flip = !selectedPiece.flip;
+    snapPiece(selectedPiece);
+    draw();
+    checkWin();
+});
+
+document.getElementById("hintBtn").addEventListener("click", () => {
+    SoundFX.buttonClick();
+    showHint = !showHint;
+    draw();
+});
+
+document.getElementById("resetBtn").addEventListener("click", () => {
+    SoundFX.buttonClick();
+    loadLevel(currentLevelIndex);
+});
+
+document.getElementById("nextLevelBtn").addEventListener("click", () => {
+    SoundFX.buttonClick();
+    const nextIdx = (currentLevelIndex + 1) % filteredLevels.length;
+    loadLevel(nextIdx);
+});
+
+document.getElementById("openLevelsBtn").addEventListener("click", () => {
+    SoundFX.buttonClick();
+    renderLevelGrid();
+    levelModal.classList.remove("hidden");
+});
+
+document.getElementById("closeLevelsBtn").addEventListener("click", () => {
+    SoundFX.buttonClick();
+    levelModal.classList.add("hidden");
+});
+
+const rulesModal = document.getElementById("rulesModal");
+
+document.getElementById("openRulesBtn").addEventListener("click", () => {
+    SoundFX.buttonClick();
+    rulesModal.classList.remove("hidden");
+});
+
+document.getElementById("closeRulesBtn").addEventListener("click", () => {
+    SoundFX.buttonClick();
+    rulesModal.classList.add("hidden");
+});
+
+// Difficulty Dropdown Click & Item Select
+difficultySelect.addEventListener("pointerdown", () => {
+    SoundFX.dropdownClick();
+});
+
+difficultySelect.addEventListener("change", e => {
+    SoundFX.dropdownSelect();
+    selectDifficulty(e.target.value);
+});
+
+difficultySelect.addEventListener("change", e => selectDifficulty(e.target.value));
+
+function updateleaderboard() {
+    winnerName = currentPlayer === 'x' ? player1 : player2;
+    // let score = 0;
+    let opponent = player2;
+    let game_id = '5inarow';
+    let gsize = `${size}x${size}`;
+    let elapsed = hours * 3600 + minutes * 60 + seconds;
+    let moves = history.length;
+    // let moves = 0;
+    let filed1 = 0;
+    let filed2 = 0
+    let filed3 = "-";
+    let filed4 = "-";
+    let email = localStorage.getItem('email') || '-';
+    const created_at = new Date();
+    if (modeEl.value === 'pvc' && currentPlayer === 'o') {
+        messageEl.textContent = `Computer ${currentPlayer.toUpperCase()} wins!`;
+        filed3 = 'Player vs Computer';
+        filed4 = currentPlayer.toUpperCase();
+        winnerName = 'Computer';
+        opponent = player1;
+        score = (size * size - history.length) * 10 + 50;
+    } else {
+        messageEl.textContent = `${currentPlayer === 'x' ? player1 : player2} ${currentPlayer.toUpperCase()} wins!`;
+        winnerName = currentPlayer === 'x' ? player1 : player2;
+        opponent = currentPlayer !== 'x' ? player1 : player2;
+        filed3 = 'Player vs Player';
+        filed4 = currentPlayer.toUpperCase();
+        score = (size * size - history.length) * 10 + 50;
+    }
+    let player_name = winnerName;
+    let player_opponent = opponent;
+    lcsaveToLeaderboard(player_name, player_opponent, email, gsize, difficulty, game_id, score, elapsed, moves, filed1, filed2, filed3, filed4, created_at);
+
+    // saveScore(player_name, player_opponent, email, gsize, difficulty, game_id, score, elapsed, moves, filed1, filed2, filed3, filed4, created_at);
+}
+document.addEventListener('DOMContentLoaded', () => {
+    lcrenderLeaderboard();
+});
+
+initGame();
