@@ -1,5 +1,5 @@
 // import { startTimer, seconds, minutes, hours, timerInterval, elapsedTime  } from './timer.js';
-import { launchFireworks, showWinText } from './fireworks.js';
+// import { launchFireworks, showWinText } from './fireworks.js';
 import { playSound } from './sound.js';
 import { shareScore } from './share.js';
 import { lcrenderLeaderboard, lcsaveToLeaderboard } from '../../../leaderboard/lcleaderboard.js';
@@ -138,6 +138,7 @@ function updateTimerUI() {
 
 function resetAndStartTimer() {
     clearInterval(timerInterval);
+    playSound('loose');
     accumulatedElapsedMs = 0;
     isGamePaused = false;
     isLevelFinished = false;
@@ -149,6 +150,7 @@ function resetAndStartTimer() {
 function pauseGame() {
     if (isGamePaused || isLevelFinished) return;
     SoundFX.buttonClick();
+    playSound('click');
     accumulatedElapsedMs += Date.now() - timerStartTimestamp;
     isGamePaused = true;
     clearInterval(timerInterval);
@@ -163,6 +165,7 @@ function pauseGame() {
 function resumeGame() {
     if (!isGamePaused) return;
     SoundFX.buttonClick();
+    playSound('click');
     isGamePaused = false;
     timerStartTimestamp = Date.now();
     pauseModal.classList.add("hidden");
@@ -192,6 +195,7 @@ const winBanner = document.getElementById("winBanner");
 const levelModal = document.getElementById("levelModal");
 const modalTitle = document.getElementById("modalTitle");
 const levelGrid = document.getElementById("levelGrid");
+// document.getElementById("levelPopup").style.display = "none";
 
 const UNIT = 42;
 const SNAP_THRESHOLD = 18;
@@ -212,11 +216,17 @@ let progress = loadProgress();
 
 function loadProgress() {
     const defaultData = {
-        easy: { passed: [], unlockedIndex: 0 },
-        medium: { passed: [], unlockedIndex: 0 },
-        hard: { passed: [], unlockedIndex: 0 },
-        expert: { passed: [], unlockedIndex: 0 }
+        easy: { passed: [], solvedWithHelp: [], bestTimes: {}, unlockedIndex: 0 },
+        medium: { passed: [], solvedWithHelp: [], bestTimes: {}, unlockedIndex: 0 },
+        hard: { passed: [], solvedWithHelp: [], bestTimes: {}, unlockedIndex: 0 },
+        expert: { passed: [], solvedWithHelp: [], bestTimes: {}, unlockedIndex: 0 }
     };
+    // const defaultData = {
+    //     easy: { passed: [], solvedWithHelp: [], unlockedIndex: 0 },
+    //     medium: { passed: [], solvedWithHelp: [], unlockedIndex: 0 },
+    //     hard: { passed: [], solvedWithHelp: [], unlockedIndex: 0 },
+    //     expert: { passed: [], solvedWithHelp: [], unlockedIndex: 0 }
+    // };
     try {
         const raw = localStorage.getItem(STORAGE_KEY);
         if (!raw) return defaultData;
@@ -245,6 +255,9 @@ let selectedPiece = null;
 let draggingPiece = null;
 let dragOffset = { x: 0, y: 0 };
 let showHint = false;
+let showSolveGuide = false;
+const solveUsedBadge = document.getElementById("solveUsedBadge");
+let usedSolveInCurrentAttempt = false;
 
 // async function initGame() {
 //     try {
@@ -283,11 +296,19 @@ function selectDifficulty(diff) {
 }
 
 function loadLevel(index) {
+    ConfettiFX.stop();
     currentLevelIndex = index;
     currentLevel = filteredLevels[index];
     winBanner.classList.add("hidden");
     levelModal.classList.add("hidden");
     showHint = false;
+    showSolveGuide = false;
+    usedSolveInCurrentAttempt = false;
+    const diffProg = progress[currentDifficulty];
+    if (!diffProg.solvedWithHelp) diffProg.solvedWithHelp = [];
+    const wasSolvedWithHelp = diffProg.solvedWithHelp.includes(currentLevel.id);
+    solveUsedBadge.classList.toggle("hidden", !wasSolvedWithHelp);
+
     resetAndStartTimer();
 
     const isPassed = progress[currentDifficulty].passed.includes(currentLevel.id);
@@ -360,16 +381,26 @@ function renderLevelGrid() {
 
         const isPassed = diffProg.passed.includes(lvl.id);
         const isUnlocked = idx <= diffProg.unlockedIndex;
-
+        const isGuideUsed = (diffProg.solvedWithHelp || []).includes(lvl.id);
+        const savedBestMs = diffProg.bestTimes ? diffProg.bestTimes[lvl.id] : undefined;
         if (isPassed) {
             // Green & Clickable
             btn.classList.add("passed");
-            btn.innerHTML = `<span>${idx + 1}</span><small>✓</small>`;
-            // btn.addEventListener("click", () => loadLevel(idx));
+            const guideBadge = isGuideUsed ? `<span class="lvl-guide-icon" title="Solved with Guide">💡</span>` : "";
+            const timeLabel = savedBestMs !== undefined ? `✓ ${formatElapsedTime(savedBestMs)}` : "✓";
+            btn.innerHTML = `${guideBadge}<span>${idx + 1}</span><small class="lvl-best-time">${timeLabel}</small>`;
             btn.addEventListener("click", () => {
-                SoundFX.buttonClick();
+                if (typeof SoundFX !== "undefined") SoundFX.buttonClick();
                 loadLevel(idx);
             });
+            // Green & Clickable (+ 💡 icon if solved with guide)
+            // btn.classList.add("passed");
+            // const guideBadge = isGuideUsed ? `<span class="lvl-guide-icon" title="Solved with Guide">💡</span>` : "";
+            // btn.innerHTML = `${guideBadge}<span>${idx + 1}</span><small>✓</small>`;
+            // btn.addEventListener("click", () => {
+            //     if (typeof SoundFX !== "undefined") SoundFX.buttonClick();
+            //     loadLevel(idx);
+            // });
         } else if (isUnlocked) {
             // Orange & Clickable
             btn.classList.add("unlocked");
@@ -377,6 +408,7 @@ function renderLevelGrid() {
             // btn.addEventListener("click", () => loadLevel(idx));
             btn.addEventListener("click", () => {
                 SoundFX.buttonClick();
+                playSound('click');
                 loadLevel(idx);
             });
         } else {
@@ -390,7 +422,31 @@ function renderLevelGrid() {
     });
 }
 
-function markCurrentLevelComplete() {
+// function markCurrentLevelComplete() {
+//     const diffProg = progress[currentDifficulty];
+//     if (!diffProg.passed.includes(currentLevel.id)) {
+//         diffProg.passed.push(currentLevel.id);
+//     }
+//     if (currentLevelIndex + 1 > diffProg.unlockedIndex) {
+//         diffProg.unlockedIndex = Math.min(currentLevelIndex + 1, filteredLevels.length - 1);
+//     }
+//     if (!diffProg.solvedWithHelp) diffProg.solvedWithHelp = [];
+//     if (usedSolveInCurrentAttempt) {
+//         if (!diffProg.solvedWithHelp.includes(currentLevel.id)) {
+//             diffProg.solvedWithHelp.push(currentLevel.id);
+//         }
+//     } else {
+//         // Agar player ne bina Solve ke level dubara clear kiya, toh Solve Used badge hata dein
+//         diffProg.solvedWithHelp = diffProg.solvedWithHelp.filter(id => id !== currentLevel.id);
+//         solveUsedBadge.classList.add("hidden");
+//     }
+//     saveProgress();
+
+//     const labelDiff = currentDifficulty.charAt(0).toUpperCase() + currentDifficulty.slice(1);
+//     currentLevelBadge.textContent = `${labelDiff} • Level ${currentLevelIndex + 1} ✓`;
+// }
+
+function markCurrentLevelComplete(elapsedMs) {
     const diffProg = progress[currentDifficulty];
     if (!diffProg.passed.includes(currentLevel.id)) {
         diffProg.passed.push(currentLevel.id);
@@ -398,10 +454,32 @@ function markCurrentLevelComplete() {
     if (currentLevelIndex + 1 > diffProg.unlockedIndex) {
         diffProg.unlockedIndex = Math.min(currentLevelIndex + 1, filteredLevels.length - 1);
     }
+
+    // Guide usage tracking
+    if (!diffProg.solvedWithHelp) diffProg.solvedWithHelp = [];
+    if (usedSolveInCurrentAttempt) {
+        if (!diffProg.solvedWithHelp.includes(currentLevel.id)) {
+            diffProg.solvedWithHelp.push(currentLevel.id);
+        }
+    } else {
+        diffProg.solvedWithHelp = diffProg.solvedWithHelp.filter(id => id !== currentLevel.id);
+        solveUsedBadge.classList.add("hidden");
+    }
+
+    // Best Time tracking (store fastest milliseconds)
+    if (!diffProg.bestTimes) diffProg.bestTimes = {};
+    const prevBest = diffProg.bestTimes[currentLevel.id];
+    const isNewBest = prevBest === undefined || elapsedMs < prevBest;
+    if (isNewBest) {
+        diffProg.bestTimes[currentLevel.id] = elapsedMs;
+    }
+
     saveProgress();
 
     const labelDiff = currentDifficulty.charAt(0).toUpperCase() + currentDifficulty.slice(1);
     currentLevelBadge.textContent = `${labelDiff} • Level ${currentLevelIndex + 1} ✓`;
+
+    return { bestMs: diffProg.bestTimes[currentLevel.id], isNewBest };
 }
 
 // --- Geometry, Snapping & SAT Overlap Detection ---
@@ -522,6 +600,7 @@ function snapPiece(piece) {
         piece.x += shiftX;
         piece.y += shiftY;
         SoundFX.pieceSnap();
+        playSound('flip');
     }
 }
 
@@ -545,12 +624,50 @@ function checkWin() {
 
     markCurrentLevelComplete();
     stopTimerOnWin();
+    const finalMs = getCurrentElapsedMs();
+    const { bestMs, isNewBest } = markCurrentLevelComplete(finalMs);
+    if (typeof SoundFX !== "undefined") SoundFX.levelWin();
+
+    const winTimeText = document.getElementById("winTimeText");
+    const winBestTimeText = document.getElementById("winBestTimeText");
+    const winGuideStatus = document.getElementById("winGuideStatus");
+
+    if (winTimeText) {
+        winTimeText.textContent = `Time: ${formatElapsedTime(finalMs)}`;
+    }
+    if (winBestTimeText) {
+        const formattedBest = formatElapsedTime(bestMs);
+        winBestTimeText.textContent = isNewBest
+            ? `🏆 New Best: ${formattedBest}`
+            : `Best Time: ${formattedBest}`;
+    }
+    if (winGuideStatus) {
+        winGuideStatus.classList.toggle("hidden", !usedSolveInCurrentAttempt);
+    }
+
+    // winBanner.classList.remove("hidden");
+    // return true;
+
     SoundFX.levelWin();
-    launchFireworks();
+    playSound('win');
+    // launchFireworks();
     // launchConfetti()
     setTimeout(() => {
         shareScore(gameName, score);
-    }, 5000);
+    }, 2500);
+
+    // // Update Win Banner with elapsed time & guide status
+    // const winTimeText = document.getElementById("winTimeText");
+    // const winGuideStatus = document.getElementById("winGuideStatus");
+
+    // if (winTimeText) {
+    //     winTimeText.textContent = `Time: ${formatElapsedTime(getCurrentElapsedMs())}`;
+    // }
+    // if (winGuideStatus) {
+    //     winGuideStatus.classList.toggle("hidden", !usedSolveInCurrentAttempt);
+    // }
+
+    ConfettiFX.launch(180);
     winBanner.classList.remove("hidden");
     return true;
 }
@@ -583,15 +700,31 @@ function draw() {
     drawPolygon(targetScreenPoly, "#0f172a", "#38bdf8", 3);
 
     // 2. Hint outlines
-    if (showHint && currentLevel.solution) {
+    if ((showHint || showSolveGuide) && currentLevel.solution) {
         currentLevel.solution.forEach(sol => {
-            const hintPts = sol.vertices.map(([ux, uy]) => [
+            const guidePts = sol.vertices.map(([ux, uy]) => [
                 targetOrigin.x + ux * UNIT,
                 targetOrigin.y + uy * UNIT
             ]);
-            drawPolygon(hintPts, null, "rgba(255,255,255,0.45)", 1.5, true);
+
+            if (showSolveGuide) {
+                const pieceColor = PIECE_DEFS[sol.piece]?.color || "#ffffff";
+                // Light transparent fill + piece's exact color border
+                drawPolygon(guidePts, pieceColor + "26", pieceColor, 2.5, false);
+            } else {
+                drawPolygon(guidePts, null, "rgba(255,255,255,0.45)", 1.5, true);
+            }
         });
     }
+    // if (showHint && currentLevel.solution) {
+    //     currentLevel.solution.forEach(sol => {
+    //         const hintPts = sol.vertices.map(([ux, uy]) => [
+    //             targetOrigin.x + ux * UNIT,
+    //             targetOrigin.y + uy * UNIT
+    //         ]);
+    //         drawPolygon(hintPts, null, "rgba(255,255,255,0.45)", 1.5, true);
+    //     });
+    // }
 
     // 3. Tray divider
     ctx.strokeStyle = "#334155";
@@ -643,6 +776,7 @@ canvas.addEventListener("pointerdown", e => {
             pieces.push(p);
             draw();
             SoundFX.piecePickup()
+            playSound('click');
             return;
         }
     }
@@ -676,6 +810,7 @@ soundToggleBtn.addEventListener("click", () => {
 document.getElementById("rotateLeftBtn").addEventListener("click", () => {
     if (!selectedPiece) return;
     SoundFX.pieceRotate();
+    playSound('click');
     selectedPiece.angle = (selectedPiece.angle - 45 + 360) % 360;
     snapPiece(selectedPiece);
     draw();
@@ -685,6 +820,7 @@ document.getElementById("rotateLeftBtn").addEventListener("click", () => {
 document.getElementById("rotateRightBtn").addEventListener("click", () => {
     if (!selectedPiece) return;
     SoundFX.pieceRotate();
+    playSound('click');
     selectedPiece.angle = (selectedPiece.angle + 45) % 360;
     snapPiece(selectedPiece);
     draw();
@@ -694,6 +830,7 @@ document.getElementById("rotateRightBtn").addEventListener("click", () => {
 document.getElementById("flipBtn").addEventListener("click", () => {
     if (!selectedPiece) return;
     SoundFX.pieceFlip();
+    playSound('flip');
     selectedPiece.flip = !selectedPiece.flip;
     snapPiece(selectedPiece);
     draw();
@@ -702,29 +839,48 @@ document.getElementById("flipBtn").addEventListener("click", () => {
 
 document.getElementById("hintBtn").addEventListener("click", () => {
     SoundFX.buttonClick();
+    playSound('click');
     showHint = !showHint;
+    draw();
+});
+
+document.getElementById("solveBtn").addEventListener("click", () => {
+    if (typeof SoundFX !== "undefined") {
+        SoundFX.buttonClick();
+        playSound('click');
+    }
+    playSound('loose');
+    showSolveGuide = !showSolveGuide;
+    if (showSolveGuide) {
+        usedSolveInCurrentAttempt = true;
+        solveUsedBadge.classList.remove("hidden");
+    }
     draw();
 });
 
 document.getElementById("resetBtn").addEventListener("click", () => {
     SoundFX.buttonClick();
+    playSound('click');
     loadLevel(currentLevelIndex);
 });
 
 document.getElementById("nextLevelBtn").addEventListener("click", () => {
     SoundFX.buttonClick();
+    playSound('click');
     const nextIdx = (currentLevelIndex + 1) % filteredLevels.length;
     loadLevel(nextIdx);
 });
 
 document.getElementById("openLevelsBtn").addEventListener("click", () => {
     SoundFX.buttonClick();
+    playSound('click');
     renderLevelGrid();
     levelModal.classList.remove("hidden");
 });
 
 document.getElementById("closeLevelsBtn").addEventListener("click", () => {
     SoundFX.buttonClick();
+    playSound('click');
     levelModal.classList.add("hidden");
 });
 
@@ -732,21 +888,25 @@ const rulesModal = document.getElementById("rulesModal");
 
 document.getElementById("openRulesBtn").addEventListener("click", () => {
     SoundFX.buttonClick();
+    playSound('click');
     rulesModal.classList.remove("hidden");
 });
 
 document.getElementById("closeRulesBtn").addEventListener("click", () => {
     SoundFX.buttonClick();
+    playSound('click');
     rulesModal.classList.add("hidden");
 });
 
 // Difficulty Dropdown Click & Item Select
 difficultySelect.addEventListener("pointerdown", () => {
     SoundFX.dropdownClick();
+    playSound('click');
 });
 
 difficultySelect.addEventListener("change", e => {
     SoundFX.dropdownSelect();
+    playSound('click');
     selectDifficulty(e.target.value);
 });
 
@@ -791,5 +951,92 @@ function updateleaderboard() {
 document.addEventListener('DOMContentLoaded', () => {
     lcrenderLeaderboard();
 });
+
+// --- Full-Screen Confetti Animation ---
+const ConfettiFX = (() => {
+    const cCanvas = document.getElementById("confettiCanvas");
+    const cCtx = cCanvas ? cCanvas.getContext("2d") : null;
+    let particles = [];
+    let animId = null;
+
+    const COLORS = [
+        "#ef4444", "#3b82f6", "#10b981", "#f59e0b",
+        "#8b5cf6", "#ec4899", "#06b6d4", "#fde047"
+    ];
+
+    function resize() {
+        if (!cCanvas) return;
+        cCanvas.width = window.innerWidth;
+        cCanvas.height = window.innerHeight;
+    }
+
+    window.addEventListener("resize", resize);
+    resize();
+
+    function launch(count = 160) {
+        if (!cCtx) return;
+        resize();
+        particles = [];
+
+        for (let i = 0; i < count; i++) {
+            particles.push({
+                x: Math.random() * cCanvas.width,
+                y: Math.random() * -cCanvas.height * 0.6 - 10,
+                w: Math.random() * 10 + 6,
+                h: Math.random() * 6 + 4,
+                color: COLORS[Math.floor(Math.random() * COLORS.length)],
+                vx: (Math.random() - 0.5) * 4,
+                vy: Math.random() * 3.5 + 2.5,
+                angle: Math.random() * 360,
+                spin: (Math.random() - 0.5) * 10,
+                opacity: 1
+            });
+        }
+
+        if (animId) cancelAnimationFrame(animId);
+        animate();
+    }
+
+    function animate() {
+        cCtx.clearRect(0, 0, cCanvas.width, cCanvas.height);
+
+        particles.forEach(p => {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.angle += p.spin;
+            p.vy += 0.04; // gentle gravity
+
+            if (p.y > cCanvas.height * 0.8) {
+                p.opacity -= 0.02;
+            }
+
+            cCtx.save();
+            cCtx.globalAlpha = Math.max(0, p.opacity);
+            cCtx.translate(p.x, p.y);
+            cCtx.rotate((p.angle * Math.PI) / 180);
+            cCtx.fillStyle = p.color;
+            cCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            cCtx.restore();
+        });
+
+        particles = particles.filter(p => p.y < cCanvas.height + 30 && p.opacity > 0);
+
+        if (particles.length > 0) {
+            animId = requestAnimationFrame(animate);
+        } else {
+            cCtx.clearRect(0, 0, cCanvas.width, cCanvas.height);
+            animId = null;
+        }
+    }
+
+    function stop() {
+        if (animId) cancelAnimationFrame(animId);
+        animId = null;
+        particles = [];
+        if (cCtx) cCtx.clearRect(0, 0, cCanvas.width, cCanvas.height);
+    }
+
+    return { launch, stop };
+})();
 
 initGame();

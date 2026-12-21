@@ -26,6 +26,7 @@
     <link rel="stylesheet" href="../../leaderboard/reply-popup.css">
     <link rel="stylesheet" href="../../leaderboard/firebasegbleaderboard.css" />
     <link rel="stylesheet" href="../../leaderboard/lcleaderboard.css" />
+    <!-- <link rel="stylesheet" href="js/fireworks.js"> -->
     <link rel="stylesheet" href="../../commoncss.css">
     <link rel="manifest" href="../../manifest.json" />
     <link rel="icon" href="data:;base64,iVBORw0KGgo=">
@@ -49,11 +50,6 @@
             <div id="left" class="section">
                 <h1>Tangram</h1>
                 <div class="button-group">
-                    <button id="toggle-theme">☀️ Light</button>
-                    <button id="toggle-sound">🔇 Sound: Off</button>
-                    <button id="toggle-rules">📜Rules</button>
-                    <button id="pauseBtn" aria-label="Pause Game" title="Pause">⏸ Pause</button>
-                    <button id="soundToggleBtn" aria-label="Toggle Sound" title="Sound On/Off">🔊</button>
                     <label for="difficultySelect"> Difficulty:</label>
                     <select id="difficultySelect" aria-label="Difficulty">
                         <option value="easy">😊Easy</option>
@@ -62,11 +58,10 @@
                         <option value="expert">Expert</option>
                     </select>
                     <button id="openLevelsBtn">Levels</button>
-                    <button id="rotateLeftBtn">Rotate -45°</button>
-                    <button id="rotateRightBtn">Rotate +45°</button>
-                    <button id="flipBtn">Flip Piece</button>
-                    <button id="hintBtn">Hint</button>
-                    <button id="resetBtn" class="danger">Reset</button>
+                    <button id="toggle-theme">☀️ Light</button>
+                    <button id="toggle-sound">🔇 Sound: Off</button>
+                    <button id="soundToggleBtn" aria-label="Toggle Sound" title="Sound On/Off">🔊</button>
+                    <button id="toggle-rules">📜Rules</button>
                     <button id="openRulesBtn">📜Game Rules</button>
                     <button class="button-primary" id="toggle-gb-leaderboard"
                         onclick="openFirebaseGlobalLeaderboard()">🌍
@@ -77,15 +72,38 @@
                     <button class="button-primary" onclick="openFBFeedbackV2()">💬 Feedback</button>
                     <button class="button-primary"
                         onclick="window.location.href='https://rnsaraswat.github.io/games/index.html'">🏠Home</button>
-                    <span id="currentLevelBadge">Easy • Level 1</span>
-                    <span id="timerDisplay" class="timer-badge">⏱️ 00:00:00</span>
+                    <button id="rotateLeftBtn">Rotate -45°</button>
+                    <button id="rotateRightBtn">Rotate +45°</button>
+                    <button id="flipBtn">Flip Piece</button>
+                    <button id="hintBtn">Hint</button>
+                    <button id="solveBtn">Solve</button>
+                    <button id="resetBtn" class="danger">Reset</button>
+                    <div>
+                        <span id="currentLevelBadge">Easy • Level 1</span>
+                        <span id="solveUsedBadge" class="solve-badge hidden">Solve Used</span>
+                        <span id="timerDisplay" class="timer-badge">⏱️ 00:00:00</span>
+                        <button id="pauseBtn" aria-label="Pause Game" title="Pause">⏸ Pause</button>
+                    </div>
                 </div>
             </div>
             <section id="right">
                 <canvas id="gameCanvas" width="800" height="620"></canvas>
                 <!-- <canvas id="gameCanvas"></canvas> -->
+                <!-- <div id="winBanner" class="win-banner hidden">
+                    <h2>Level Complete!</h2>
+                    <button id="nextLevelBtn" class="btn primary">Next Level</button>
+                </div> -->
                 <div id="winBanner" class="win-banner hidden">
                     <h2>Level Complete!</h2>
+                    <!-- <div class="win-stats">
+                        <span id="winTimeText" class="win-time">Time: 00:00</span>
+                        <span id="winGuideStatus" class="win-guide-tag hidden">Solved with Guide 💡</span>
+                    </div> -->
+                    <div class="win-stats">
+                        <span id="winTimeText" class="win-time">Time: 00:00</span>
+                        <span id="winBestTimeText" class="win-best-time">Best: 00:00</span>
+                        <span id="winGuideStatus" class="win-guide-tag hidden">Solved with Guide 💡</span>
+                    </div>
                     <button id="nextLevelBtn" class="btn primary">Next Level</button>
                 </div>
             </section>
@@ -136,7 +154,7 @@
             </div>
 
             <div class="rules-footer">
-                <button id="closeRulesBtn" class="btn danger">Close</button>
+                <button id="closeRulesBtn">Close</button>
             </div>
         </div>
     </div>
@@ -151,8 +169,22 @@
             <button id="resumeBtn" class="btn primary resume-trigger">▶ Resume</button>
         </div>
     </div>
-    </div>
 
+    <!-- <div id="levelPopup" class="popup">
+        <div class="popup-content">
+            <h1>Block Sort (Select Level)</h1>
+            <div>
+                <label for="difficulty">Difficulty:
+                    <select id="difficultySel">
+                        <option value="medium">🤔Medium</option>
+                        <option value="hard">🤯Hard</option>
+                        <option value="expert">Expert</option>
+                    </select></label>
+            </div>
+            <div id="levelsContainer" class="scroll-area"></div>
+            <p id="loading" class="loading">Loading...</p>
+        </div>
+    </div> -->
     <!-- Level Selection Grid Modal -->
     <div id="levelModal" class="modal hidden">
         <div class="modal-content">
@@ -164,6 +196,7 @@
                 <span><i class="dot passed"></i> Passed</span>
                 <span><i class="dot unlocked"></i> Unlocked</span>
                 <span><i class="dot locked"></i> Locked</span>
+                <span>💡 Solved with Guide</span>
             </div>
             <div id="levelGrid" class="level-grid"></div>
         </div>
@@ -206,8 +239,9 @@
         </div>
     </div>
     <!-- <div id="winText">🎉 You Won! 🎉</div> -->
-    <canvas id="fireworksCanvas"></canvas>
-
+    <!-- <canvas id="fireworksCanvas"></canvas> -->
+    <canvas id="confettiCanvas" class="confetti-overlay"></canvas>
+    <!-- <div id="fireworksCanvas"></div> -->
     <script type="module" src="../../leaderboard/feedback-controller.js"></script>
     <script type="module" src="../../leaderboard/feedback-ui.js"></script>
     <script type="module" src="../../leaderboard/feedback-firestore.js"></script>
@@ -230,6 +264,7 @@
         document.getElementById("lcLeaderboardModal").style.display = 'none';
         document.getElementById("firebaseLeaderboardModal").style.display = 'none';
         document.getElementById("rulesPopup").style.display = 'none';
+        // document.getElementById("levelModal").style.display = 'none';
 
         const themeToggle = document.getElementById('toggle-theme');
         function setTheme(t) {
