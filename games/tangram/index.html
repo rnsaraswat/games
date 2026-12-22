@@ -50,13 +50,7 @@
             <div id="left" class="section">
                 <h1>Tangram</h1>
                 <div class="button-group">
-                    <label for="difficultySelect"> Difficulty:</label>
-                    <select id="difficultySelect" aria-label="Difficulty">
-                        <option value="easy">😊Easy</option>
-                        <option value="medium">🤔Medium</option>
-                        <option value="hard">🤯Hard</option>
-                        <option value="expert">Expert</option>
-                    </select>
+
                     <button id="openLevelsBtn">Levels</button>
                     <button id="toggle-theme">☀️ Light</button>
                     <button id="toggle-sound">🔇 Sound: Off</button>
@@ -69,6 +63,7 @@
                     <button class="button-primary" id="toggle-lc-leaderboard" onclick="openLocalLeaderboard()">🏆 Local
                         Leaderboard</button>
                     <button class="button-primary" id="shareBtn">📤Sharing</button>
+                    <button id="shareBtn1" class="btn share-btn">📤 Share</button>
                     <button class="button-primary" onclick="openFBFeedbackV2()">💬 Feedback</button>
                     <button class="button-primary"
                         onclick="window.location.href='https://rnsaraswat.github.io/games/index.html'">🏠Home</button>
@@ -81,6 +76,11 @@
                     <div>
                         <span id="currentLevelBadge">Easy • Level 1</span>
                         <span id="solveUsedBadge" class="solve-badge hidden">Solve Used</span>
+                        <span id="winScoreText" class="win-score">Score: 0</span>
+                        <span id="winHighScoreText" class="win-high-score">Best Score: 0</span>
+                        <!-- <span id="winTimeText" class="win-time">Time: 00:00</span> -->
+                        <span id="winBestTimeText" class="win-best-time">Best Time: 00:00</span>
+                        <span id="winGuideStatus" class="win-guide-tag hidden">Solved with Guide 💡</span>
                         <span id="timerDisplay" class="timer-badge">⏱️ 00:00:00</span>
                         <button id="pauseBtn" aria-label="Pause Game" title="Pause">⏸ Pause</button>
                     </div>
@@ -105,6 +105,7 @@
                         <span id="winGuideStatus" class="win-guide-tag hidden">Solved with Guide 💡</span>
                     </div>
                     <button id="nextLevelBtn" class="btn primary">Next Level</button>
+                    <button id="winShareBtn" class="btn share-btn">📤 Share</button>
                 </div>
             </section>
         </div>
@@ -189,7 +190,14 @@
     <div id="levelModal" class="modal hidden">
         <div class="modal-content">
             <div class="modal-header">
-                <h2 id="modalTitle">Easy Levels</h2>
+                <label for="difficultySelect"> Difficulty:</label>
+                <select id="difficultySelect" aria-label="Difficulty">
+                    <option value="easy">😊Easy</option>
+                    <option value="medium">🤔Medium</option>
+                    <option value="hard">🤯Hard</option>
+                    <option value="expert">Expert</option>
+                </select>
+                <h2 id="modalTitle">Levels</h2>
                 <button id="closeLevelsBtn" class="btn danger">Close</button>
             </div>
             <div class="legend">
@@ -250,6 +258,7 @@
     <script type="module" src="../../leaderboard/firebasegbleaderboard.js"></script>
     <script type="module" src="../../leaderboard/lcleaderboard.js"></script>
     <script type="module" src="js/rules.js"></script>
+    <script type="module" src="js/game_share.js"></script>
     <script type="module" src="js/script.js"></script>
     <script type="module" src="../../leaderboard/leaderboard-controller.js"></script>
     <script type="module">

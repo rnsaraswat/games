@@ -117,12 +117,14 @@ let timerStartTimestamp = 0;
 let accumulatedElapsedMs = 0;
 let isGamePaused = false;
 let isLevelFinished = false;
+let lastEarnedScore = 0;
 
 function formatElapsedTime(ms) {
     const totalSeconds = Math.floor(ms / 1000);
+    const hrs = String(Math.floor(totalSeconds / 3600)).padStart(2, "0");
     const mins = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
     const secs = String(totalSeconds % 60).padStart(2, "0");
-    return `${mins}:${secs}`;
+    return `${hrs}:${mins}:${secs}`;
 }
 
 function getCurrentElapsedMs() {
@@ -216,10 +218,10 @@ let progress = loadProgress();
 
 function loadProgress() {
     const defaultData = {
-        easy: { passed: [], solvedWithHelp: [], bestTimes: {}, unlockedIndex: 0 },
-        medium: { passed: [], solvedWithHelp: [], bestTimes: {}, unlockedIndex: 0 },
-        hard: { passed: [], solvedWithHelp: [], bestTimes: {}, unlockedIndex: 0 },
-        expert: { passed: [], solvedWithHelp: [], bestTimes: {}, unlockedIndex: 0 }
+        easy: { passed: [], solvedWithHelp: [], bestTimes: {}, bestScores: {}, unlockedIndex: 0 },
+        medium: { passed: [], solvedWithHelp: [], bestTimes: {}, bestScores: {}, unlockedIndex: 0 },
+        hard: { passed: [], solvedWithHelp: [], bestTimes: {}, bestScores: {}, unlockedIndex: 0 },
+        expert: { passed: [], solvedWithHelp: [], bestTimes: {}, bestScores: {}, unlockedIndex: 0 }
     };
     // const defaultData = {
     //     easy: { passed: [], solvedWithHelp: [], unlockedIndex: 0 },
@@ -258,7 +260,25 @@ let showHint = false;
 let showSolveGuide = false;
 const solveUsedBadge = document.getElementById("solveUsedBadge");
 let usedSolveInCurrentAttempt = false;
+let usedHintInCurrentAttempt = false;
 
+function calculateLevelScore(difficulty, elapsedMs, usedHint, usedSolve) {
+    const baseByDiff = {
+        easy: 500,
+        medium: 800,
+        hard: 1200,
+        expert: 1600
+    };
+
+    const base = baseByDiff[difficulty] || 500;
+    const elapsedSec = Math.floor(elapsedMs / 1000);
+    // 180 seconds (3 min) ke andar complete karne par har bache second ke +3 points
+    const timeBonus = Math.max(0, 180 - elapsedSec) * 3;
+    const hintPenalty = usedHint ? 100 : 0;
+    const solvePenalty = usedSolve ? 250 : 0;
+
+    return Math.max(100, base + timeBonus - hintPenalty - solvePenalty);
+}
 // async function initGame() {
 //     try {
 //         const res = await fetch("tangram_levels.json");
@@ -301,9 +321,11 @@ function loadLevel(index) {
     currentLevel = filteredLevels[index];
     winBanner.classList.add("hidden");
     levelModal.classList.add("hidden");
+    lastEarnedScore = 0
     showHint = false;
     showSolveGuide = false;
     usedSolveInCurrentAttempt = false;
+    usedHintInCurrentAttempt = false;
     const diffProg = progress[currentDifficulty];
     if (!diffProg.solvedWithHelp) diffProg.solvedWithHelp = [];
     const wasSolvedWithHelp = diffProg.solvedWithHelp.includes(currentLevel.id);
@@ -369,7 +391,7 @@ function loadLevel(index) {
 function renderLevelGrid() {
     const labelDiff = currentDifficulty.charAt(0).toUpperCase() + currentDifficulty.slice(1);
     const diffProg = progress[currentDifficulty];
-    modalTitle.textContent = `${labelDiff} Levels (${diffProg.passed.length}/${filteredLevels.length} Passed)`;
+    modalTitle.textContent = `Levels (${diffProg.passed.length}/${filteredLevels.length})`;
     levelGrid.innerHTML = "";
 
     filteredLevels.forEach((lvl, idx) => {
@@ -383,12 +405,14 @@ function renderLevelGrid() {
         const isUnlocked = idx <= diffProg.unlockedIndex;
         const isGuideUsed = (diffProg.solvedWithHelp || []).includes(lvl.id);
         const savedBestMs = diffProg.bestTimes ? diffProg.bestTimes[lvl.id] : undefined;
+        const savedScore = diffProg.bestScores ? diffProg.bestScores[lvl.id] : undefined;
         if (isPassed) {
             // Green & Clickable
             btn.classList.add("passed");
             const guideBadge = isGuideUsed ? `<span class="lvl-guide-icon" title="Solved with Guide">💡</span>` : "";
-            const timeLabel = savedBestMs !== undefined ? `✓ ${formatElapsedTime(savedBestMs)}` : "✓";
-            btn.innerHTML = `${guideBadge}<span>${idx + 1}</span><small class="lvl-best-time">${timeLabel}</small>`;
+            const scoreLabel = savedScore !== undefined ? `⭐ ${savedScore}` : "✓";
+            const timeLabel = savedBestMs !== undefined ? formatElapsedTime(savedBestMs) : "";
+            btn.innerHTML = `${guideBadge}<span>${idx + 1}</span><small class="lvl-score-tag">${scoreLabel}</small><small class="lvl-best-time">${timeLabel}</small>`;
             btn.addEventListener("click", () => {
                 if (typeof SoundFX !== "undefined") SoundFX.buttonClick();
                 loadLevel(idx);
@@ -422,31 +446,7 @@ function renderLevelGrid() {
     });
 }
 
-// function markCurrentLevelComplete() {
-//     const diffProg = progress[currentDifficulty];
-//     if (!diffProg.passed.includes(currentLevel.id)) {
-//         diffProg.passed.push(currentLevel.id);
-//     }
-//     if (currentLevelIndex + 1 > diffProg.unlockedIndex) {
-//         diffProg.unlockedIndex = Math.min(currentLevelIndex + 1, filteredLevels.length - 1);
-//     }
-//     if (!diffProg.solvedWithHelp) diffProg.solvedWithHelp = [];
-//     if (usedSolveInCurrentAttempt) {
-//         if (!diffProg.solvedWithHelp.includes(currentLevel.id)) {
-//             diffProg.solvedWithHelp.push(currentLevel.id);
-//         }
-//     } else {
-//         // Agar player ne bina Solve ke level dubara clear kiya, toh Solve Used badge hata dein
-//         diffProg.solvedWithHelp = diffProg.solvedWithHelp.filter(id => id !== currentLevel.id);
-//         solveUsedBadge.classList.add("hidden");
-//     }
-//     saveProgress();
-
-//     const labelDiff = currentDifficulty.charAt(0).toUpperCase() + currentDifficulty.slice(1);
-//     currentLevelBadge.textContent = `${labelDiff} • Level ${currentLevelIndex + 1} ✓`;
-// }
-
-function markCurrentLevelComplete(elapsedMs) {
+function markCurrentLevelComplete(elapsedMs, earnedScore) {
     const diffProg = progress[currentDifficulty];
     if (!diffProg.passed.includes(currentLevel.id)) {
         diffProg.passed.push(currentLevel.id);
@@ -466,12 +466,20 @@ function markCurrentLevelComplete(elapsedMs) {
         solveUsedBadge.classList.add("hidden");
     }
 
-    // Best Time tracking (store fastest milliseconds)
+    // Best Time tracking
     if (!diffProg.bestTimes) diffProg.bestTimes = {};
-    const prevBest = diffProg.bestTimes[currentLevel.id];
-    const isNewBest = prevBest === undefined || elapsedMs < prevBest;
-    if (isNewBest) {
+    const prevBestTime = diffProg.bestTimes[currentLevel.id];
+    const isNewBestTime = prevBestTime === undefined || elapsedMs < prevBestTime;
+    if (isNewBestTime) {
         diffProg.bestTimes[currentLevel.id] = elapsedMs;
+    }
+
+    // Best Score tracking (store highest score)
+    if (!diffProg.bestScores) diffProg.bestScores = {};
+    const prevHighScore = diffProg.bestScores[currentLevel.id];
+    const isNewHighScore = prevHighScore === undefined || earnedScore > prevHighScore;
+    if (isNewHighScore) {
+        diffProg.bestScores[currentLevel.id] = earnedScore;
     }
 
     saveProgress();
@@ -479,8 +487,49 @@ function markCurrentLevelComplete(elapsedMs) {
     const labelDiff = currentDifficulty.charAt(0).toUpperCase() + currentDifficulty.slice(1);
     currentLevelBadge.textContent = `${labelDiff} • Level ${currentLevelIndex + 1} ✓`;
 
-    return { bestMs: diffProg.bestTimes[currentLevel.id], isNewBest };
+    return {
+        bestMs: diffProg.bestTimes[currentLevel.id],
+        isNewBestTime,
+        highScore: diffProg.bestScores[currentLevel.id],
+        isNewHighScore
+    };
 }
+
+// function markCurrentLevelComplete(elapsedMs) {
+//     const diffProg = progress[currentDifficulty];
+//     if (!diffProg.passed.includes(currentLevel.id)) {
+//         diffProg.passed.push(currentLevel.id);
+//     }
+//     if (currentLevelIndex + 1 > diffProg.unlockedIndex) {
+//         diffProg.unlockedIndex = Math.min(currentLevelIndex + 1, filteredLevels.length - 1);
+//     }
+
+//     // Guide usage tracking
+//     if (!diffProg.solvedWithHelp) diffProg.solvedWithHelp = [];
+//     if (usedSolveInCurrentAttempt) {
+//         if (!diffProg.solvedWithHelp.includes(currentLevel.id)) {
+//             diffProg.solvedWithHelp.push(currentLevel.id);
+//         }
+//     } else {
+//         diffProg.solvedWithHelp = diffProg.solvedWithHelp.filter(id => id !== currentLevel.id);
+//         solveUsedBadge.classList.add("hidden");
+//     }
+
+//     // Best Time tracking (store fastest milliseconds)
+//     if (!diffProg.bestTimes) diffProg.bestTimes = {};
+//     const prevBest = diffProg.bestTimes[currentLevel.id];
+//     const isNewBest = prevBest === undefined || elapsedMs < prevBest;
+//     if (isNewBest) {
+//         diffProg.bestTimes[currentLevel.id] = elapsedMs;
+//     }
+
+//     saveProgress();
+
+//     const labelDiff = currentDifficulty.charAt(0).toUpperCase() + currentDifficulty.slice(1);
+//     currentLevelBadge.textContent = `${labelDiff} • Level ${currentLevelIndex + 1} ✓`;
+
+//     return { bestMs: diffProg.bestTimes[currentLevel.id], isNewBest };
+// }
 
 // --- Geometry, Snapping & SAT Overlap Detection ---
 function getWorldVertices(piece) {
@@ -625,25 +674,62 @@ function checkWin() {
     markCurrentLevelComplete();
     stopTimerOnWin();
     const finalMs = getCurrentElapsedMs();
-    const { bestMs, isNewBest } = markCurrentLevelComplete(finalMs);
+    const earnedScore = calculateLevelScore(
+        currentDifficulty,
+        finalMs,
+        usedHintInCurrentAttempt,
+        usedSolveInCurrentAttempt
+    );
+    lastEarnedScore = earnedScore;
+    const { bestMs, isNewBestTime, highScore, isNewHighScore } = markCurrentLevelComplete(finalMs, earnedScore);
     if (typeof SoundFX !== "undefined") SoundFX.levelWin();
 
-    const winTimeText = document.getElementById("winTimeText");
+    const winScoreText = document.getElementById("winScoreText");
+    const winHighScoreText = document.getElementById("winHighScoreText");
+    // const winTimeText = document.getElementById("winTimeText");
     const winBestTimeText = document.getElementById("winBestTimeText");
     const winGuideStatus = document.getElementById("winGuideStatus");
 
-    if (winTimeText) {
-        winTimeText.textContent = `Time: ${formatElapsedTime(finalMs)}`;
+    if (winScoreText) {
+        winScoreText.textContent = `Score: ${earnedScore}`;
     }
+    if (winHighScoreText) {
+        winHighScoreText.textContent = isNewHighScore
+            ? `🌟 New High Score: ${highScore}`
+            : `High Score: ${highScore}`;
+    }
+    // if (winTimeText) {
+    //     winTimeText.textContent = `Time: ${formatElapsedTime(finalMs)}`;
+    // }
     if (winBestTimeText) {
         const formattedBest = formatElapsedTime(bestMs);
-        winBestTimeText.textContent = isNewBest
-            ? `🏆 New Best: ${formattedBest}`
+        winBestTimeText.textContent = isNewBestTime
+            ? `🏆 Best Time: ${formattedBest}`
             : `Best Time: ${formattedBest}`;
     }
     if (winGuideStatus) {
         winGuideStatus.classList.toggle("hidden", !usedSolveInCurrentAttempt);
     }
+    // const finalMs = getCurrentElapsedMs();
+    // const { bestMs, isNewBest } = markCurrentLevelComplete(finalMs);
+    // if (typeof SoundFX !== "undefined") SoundFX.levelWin();
+
+    // const winTimeText = document.getElementById("winTimeText");
+    // const winBestTimeText = document.getElementById("winBestTimeText");
+    // const winGuideStatus = document.getElementById("winGuideStatus");
+
+    // if (winTimeText) {
+    //     winTimeText.textContent = `Time: ${formatElapsedTime(finalMs)}`;
+    // }
+    // if (winBestTimeText) {
+    //     const formattedBest = formatElapsedTime(bestMs);
+    //     winBestTimeText.textContent = isNewBest
+    //         ? `🏆 New Best: ${formattedBest}`
+    //         : `Best Time: ${formattedBest}`;
+    // }
+    // if (winGuideStatus) {
+    //     winGuideStatus.classList.toggle("hidden", !usedSolveInCurrentAttempt);
+    // }
 
     // winBanner.classList.remove("hidden");
     // return true;
@@ -841,6 +927,7 @@ document.getElementById("hintBtn").addEventListener("click", () => {
     SoundFX.buttonClick();
     playSound('click');
     showHint = !showHint;
+    if (showHint) usedHintInCurrentAttempt = true;
     draw();
 });
 
@@ -908,9 +995,47 @@ difficultySelect.addEventListener("change", e => {
     SoundFX.dropdownSelect();
     playSound('click');
     selectDifficulty(e.target.value);
+    renderLevelGrid();
+    levelModal.classList.remove("hidden");
 });
 
-difficultySelect.addEventListener("change", e => selectDifficulty(e.target.value));
+async function handleTangramShare(isWinShare = false) {
+    if (typeof SoundFX !== "undefined") SoundFX.buttonClick();
+
+    // Temporarily hide selection white border so captured shape & pieces look clean
+    const prevSelected = selectedPiece;
+    selectedPiece = null;
+    draw();
+
+    const diffProg = progress[currentDifficulty] || {};
+    const savedBestScore = diffProg.bestScores ? diffProg.bestScores[currentLevel?.id] : undefined;
+    const scoreToShare = isWinShare
+        ? lastEarnedScore
+        : (savedBestScore !== undefined ? savedBestScore : 0);
+
+    const labelDiff = currentDifficulty.charAt(0).toUpperCase() + currentDifficulty.slice(1);
+    const levelLabel = `${labelDiff} • Level ${currentLevelIndex + 1}`;
+
+    if (window.RavindraGameShare) {
+        await window.RavindraGameShare.shareCanvasResult({
+            canvas: canvas,
+            gameName: "Tangram Puzzle",
+            score: scoreToShare,
+            levelLabel: levelLabel,
+            hubName: "Ravindra Games Hub",
+            gameUrl: window.location.href
+        });
+    }
+
+    // Restore selection highlight
+    selectedPiece = prevSelected;
+    draw();
+}
+
+document.getElementById("shareBtn1").addEventListener("click", () => handleTangramShare(false));
+document.getElementById("winShareBtn").addEventListener("click", () => handleTangramShare(true));
+
+// difficultySelect.addEventListener("change", e => selectDifficulty(e.target.value));
 
 function updateleaderboard() {
     winnerName = currentPlayer === 'x' ? player1 : player2;
