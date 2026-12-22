@@ -200,7 +200,7 @@ const levelGrid = document.getElementById("levelGrid");
 // document.getElementById("levelPopup").style.display = "none";
 
 const UNIT = 42;
-const SNAP_THRESHOLD = 18;
+const SNAP_THRESHOLD = 28;
 const STORAGE_KEY = "tangram_progress_v1";
 
 const PIECE_DEFS = {
@@ -620,12 +620,70 @@ function hasAnyPieceOverlap() {
     return false;
 }
 
+// function snapPiece(piece) {
+//     const myVerts = getWorldVertices(piece);
+//     const snapTargets = [...targetScreenPoly];
+//     pieces.forEach(other => {
+//         if (other !== piece) snapTargets.push(...getWorldVertices(other));
+//     });
+
+//     let bestDist = SNAP_THRESHOLD;
+//     let shiftX = 0;
+//     let shiftY = 0;
+
+//     for (const [mx, my] of myVerts) {
+//         for (const [tx, ty] of snapTargets) {
+//             const dist = Math.hypot(tx - mx, ty - my);
+//             if (dist < bestDist) {
+//                 bestDist = dist;
+//                 shiftX = tx - mx;
+//                 shiftY = ty - my;
+//             }
+//         }
+//     }
+
+//     piece.x += shiftX;
+//     piece.y += shiftY;
+
+//     if (shiftX !== 0 || shiftY !== 0) {
+//         piece.x += shiftX;
+//         piece.y += shiftY;
+//         SoundFX.pieceSnap();
+//         playSound('flip');
+//     }
+// }
+
 function snapPiece(piece) {
     const myVerts = getWorldVertices(piece);
-    const snapTargets = [...targetScreenPoly];
+    const snapTargets = [];
+
+    // 1. Target silhouette ke sabhi corners + edge midpoints
+    for (let i = 0; i < targetScreenPoly.length; i++) {
+        const p1 = targetScreenPoly[i];
+        const p2 = targetScreenPoly[(i + 1) % targetScreenPoly.length];
+        snapTargets.push(p1);
+        snapTargets.push([(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2]);
+    }
+
+    // 2. Baaki placed pieces ke sabhi vertices
     pieces.forEach(other => {
-        if (other !== piece) snapTargets.push(...getWorldVertices(other));
+        if (other !== piece) {
+            snapTargets.push(...getWorldVertices(other));
+        }
     });
+
+    // 3. Target bounding box ke andar 0.5-unit (21px) exact grid points
+    const halfUnit = UNIT / 2;
+    const maxGridX = Math.ceil(canvas.width / halfUnit);
+    const maxGridY = Math.ceil(400 / halfUnit);
+    for (let gx = -2; gx <= maxGridX; gx++) {
+        for (let gy = -2; gy <= maxGridY; gy++) {
+            snapTargets.push([
+                targetOrigin.x + gx * halfUnit,
+                targetOrigin.y + gy * halfUnit
+            ]);
+        }
+    }
 
     let bestDist = SNAP_THRESHOLD;
     let shiftX = 0;
@@ -642,32 +700,42 @@ function snapPiece(piece) {
         }
     }
 
-    piece.x += shiftX;
-    piece.y += shiftY;
-
     if (shiftX !== 0 || shiftY !== 0) {
         piece.x += shiftX;
         piece.y += shiftY;
-        SoundFX.pieceSnap();
-        playSound('flip');
+        if (typeof SoundFX !== "undefined") SoundFX.pieceSnap();
     }
 }
 
 function checkWin() {
     if (hasAnyPieceOverlap()) return false;
 
+    // for (const piece of pieces) {
+    //     const verts = getWorldVertices(piece);
+    //     const cx = verts.reduce((s, v) => s + v[0], 0) / verts.length;
+    //     const cy = verts.reduce((s, v) => s + v[1], 0) / verts.length;
+
+    //     if (!isPointInsideOrOnEdge(cx, cy, targetScreenPoly)) return false;
+
+    //     for (const [vx, vy] of verts) {
+    //         if (!isPointInsideOrOnEdge(vx, vy, targetScreenPoly)) return false;
+    //         const midX = (cx + vx) / 2;
+    //         const midY = (cy + vy) / 2;
+    //         if (!isPointInsideOrOnEdge(midX, midY, targetScreenPoly)) return false;
+    //     }
+    // }
     for (const piece of pieces) {
         const verts = getWorldVertices(piece);
         const cx = verts.reduce((s, v) => s + v[0], 0) / verts.length;
         const cy = verts.reduce((s, v) => s + v[1], 0) / verts.length;
 
-        if (!isPointInsideOrOnEdge(cx, cy, targetScreenPoly)) return false;
+        if (!isPointInsideOrOnEdge(cx, cy, targetScreenPoly, 6.0)) return false;
 
         for (const [vx, vy] of verts) {
-            if (!isPointInsideOrOnEdge(vx, vy, targetScreenPoly)) return false;
+            if (!isPointInsideOrOnEdge(vx, vy, targetScreenPoly, 6.0)) return false;
             const midX = (cx + vx) / 2;
             const midY = (cy + vy) / 2;
-            if (!isPointInsideOrOnEdge(midX, midY, targetScreenPoly)) return false;
+            if (!isPointInsideOrOnEdge(midX, midY, targetScreenPoly, 6.0)) return false;
         }
     }
 
@@ -849,21 +917,58 @@ function getPointerPos(e) {
     };
 }
 
+// canvas.addEventListener("pointerdown", e => {
+//     if (isGamePaused) return;
+//     const pos = getPointerPos(e);
+//     for (let i = pieces.length - 1; i >= 0; i--) {
+//         const p = pieces[i];
+//         if (pointInPolygon(pos.x, pos.y, getWorldVertices(p))) {
+//             selectedPiece = p;
+//             draggingPiece = p;
+//             dragOffset = { x: pos.x - p.x, y: pos.y - p.y };
+//             pieces.splice(i, 1);
+//             pieces.push(p);
+//             draw();
+//             SoundFX.piecePickup()
+//             playSound('click');
+//             return;
+//         }
+//     }
+// });
+
+// canvas.addEventListener("pointermove", e => {
+//     if (!draggingPiece) return;
+//     const pos = getPointerPos(e);
+//     draggingPiece.x = pos.x - dragOffset.x;
+//     draggingPiece.y = pos.y - dragOffset.y;
+//     draw();
+// });
+
+let pointerDownPos = { x: 0, y: 0 };
+let hasMovedBeyondDeadzone = false;
+const TOUCH_DEADZONE = 5; // 5px se kam finger hilne par piece jump nahi karega
+
 canvas.addEventListener("pointerdown", e => {
     if (isGamePaused) return;
     const pos = getPointerPos(e);
-    for (let i = pieces.length - 1; i >= 0; i--) {
-        const p = pieces[i];
-        if (pointInPolygon(pos.x, pos.y, getWorldVertices(p))) {
-            selectedPiece = p;
-            draggingPiece = p;
-            dragOffset = { x: pos.x - p.x, y: pos.y - p.y };
-            pieces.splice(i, 1);
-            pieces.push(p);
-            draw();
-            SoundFX.piecePickup()
-            playSound('click');
-            return;
+    pointerDownPos = pos;
+    hasMovedBeyondDeadzone = false;
+
+    // Pehle exact hit check karein, phir 14px finger padding ke saath check karein
+    for (let pass = 0; pass < 2; pass++) {
+        const tol = pass === 0 ? 1.0 : 14.0;
+        for (let i = pieces.length - 1; i >= 0; i--) {
+            const p = pieces[i];
+            if (isPointInsideOrOnEdge(pos.x, pos.y, getWorldVertices(p), tol)) {
+                selectedPiece = p;
+                draggingPiece = p;
+                dragOffset = { x: pos.x - p.x, y: pos.y - p.y };
+                pieces.splice(i, 1);
+                pieces.push(p);
+                if (typeof SoundFX !== "undefined") SoundFX.piecePickup();
+                draw();
+                return;
+            }
         }
     }
 });
@@ -871,9 +976,27 @@ canvas.addEventListener("pointerdown", e => {
 canvas.addEventListener("pointermove", e => {
     if (!draggingPiece) return;
     const pos = getPointerPos(e);
+
+    if (!hasMovedBeyondDeadzone) {
+        if (Math.hypot(pos.x - pointerDownPos.x, pos.y - pointerDownPos.y) < TOUCH_DEADZONE) {
+            return;
+        }
+        hasMovedBeyondDeadzone = true;
+    }
+
     draggingPiece.x = pos.x - dragOffset.x;
     draggingPiece.y = pos.y - dragOffset.y;
     draw();
+});
+
+canvas.addEventListener("pointerup", () => {
+    if (!draggingPiece) return;
+    if (hasMovedBeyondDeadzone) {
+        snapPiece(draggingPiece);
+    }
+    draggingPiece = null;
+    draw();
+    checkWin();
 });
 
 canvas.addEventListener("pointerup", () => {
