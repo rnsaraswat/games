@@ -754,7 +754,7 @@ function checkWin() {
 
     const winScoreText = document.getElementById("winScoreText");
     const winHighScoreText = document.getElementById("winHighScoreText");
-    // const winTimeText = document.getElementById("winTimeText");
+    const winTimeText = document.getElementById("winTimeText");
     const winBestTimeText = document.getElementById("winBestTimeText");
     const winGuideStatus = document.getElementById("winGuideStatus");
 
@@ -766,9 +766,9 @@ function checkWin() {
             ? `🌟 New High Score: ${highScore}`
             : `High Score: ${highScore}`;
     }
-    // if (winTimeText) {
-    //     winTimeText.textContent = `Time: ${formatElapsedTime(finalMs)}`;
-    // }
+    if (winTimeText) {
+        winTimeText.textContent = `Time: ${formatElapsedTime(finalMs)}`;
+    }
     if (winBestTimeText) {
         const formattedBest = formatElapsedTime(bestMs);
         winBestTimeText.textContent = isNewBestTime
@@ -1121,6 +1121,20 @@ difficultySelect.addEventListener("change", e => {
     renderLevelGrid();
     levelModal.classList.remove("hidden");
 });
+
+function nudgeSelectedPiece(dx, dy) {
+    if (!selectedPiece || isGamePaused) return;
+    if (typeof SoundFX !== "undefined") SoundFX.pieceSnap();
+    selectedPiece.x += dx * (UNIT / 2);
+    selectedPiece.y += dy * (UNIT / 2);
+    draw();
+    checkWin();
+}
+
+document.getElementById("nudgeLeftBtn")?.addEventListener("click", () => nudgeSelectedPiece(-1, 0));
+document.getElementById("nudgeRightBtn")?.addEventListener("click", () => nudgeSelectedPiece(1, 0));
+document.getElementById("nudgeUpBtn")?.addEventListener("click", () => nudgeSelectedPiece(0, -1));
+document.getElementById("nudgeDownBtn")?.addEventListener("click", () => nudgeSelectedPiece(0, 1));
 
 async function handleTangramShare(isWinShare = false) {
     if (typeof SoundFX !== "undefined") SoundFX.buttonClick();
