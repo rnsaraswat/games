@@ -1122,19 +1122,63 @@ difficultySelect.addEventListener("change", e => {
     levelModal.classList.remove("hidden");
 });
 
+// function nudgeSelectedPiece(dx, dy) {
+//     if (!selectedPiece || isGamePaused) return;
+//     if (typeof SoundFX !== "undefined") SoundFX.pieceSnap();
+//     selectedPiece.x += dx * (UNIT / 2);
+//     selectedPiece.y += dy * (UNIT / 2);
+//     draw();
+//     checkWin();
+// }
+
+// document.getElementById("nudgeLeftBtn")?.addEventListener("click", () => nudgeSelectedPiece(-1, 0));
+// document.getElementById("nudgeRightBtn")?.addEventListener("click", () => nudgeSelectedPiece(1, 0));
+// document.getElementById("nudgeUpBtn")?.addEventListener("click", () => nudgeSelectedPiece(0, -1));
+// document.getElementById("nudgeDownBtn")?.addEventListener("click", () => nudgeSelectedPiece(0, 1));
+
+const FINE_NUDGE_PX = 2; // Ek click par sirf 2 pixels sarkega
+let nudgeHoldTimer = null;
+let nudgeHoldInterval = null;
+
 function nudgeSelectedPiece(dx, dy) {
     if (!selectedPiece || isGamePaused) return;
-    if (typeof SoundFX !== "undefined") SoundFX.pieceSnap();
-    selectedPiece.x += dx * (UNIT / 2);
-    selectedPiece.y += dy * (UNIT / 2);
+    selectedPiece.x += dx * FINE_NUDGE_PX;
+    selectedPiece.y += dy * FINE_NUDGE_PX;
     draw();
     checkWin();
 }
 
-document.getElementById("nudgeLeftBtn")?.addEventListener("click", () => nudgeSelectedPiece(-1, 0));
-document.getElementById("nudgeRightBtn")?.addEventListener("click", () => nudgeSelectedPiece(1, 0));
-document.getElementById("nudgeUpBtn")?.addEventListener("click", () => nudgeSelectedPiece(0, -1));
-document.getElementById("nudgeDownBtn")?.addEventListener("click", () => nudgeSelectedPiece(0, 1));
+function bindFineNudgeButton(btnId, dx, dy) {
+    const btn = document.getElementById(btnId);
+    if (!btn) return;
+
+    const stopHold = () => {
+        clearTimeout(nudgeHoldTimer);
+        clearInterval(nudgeHoldInterval);
+        nudgeHoldTimer = null;
+        nudgeHoldInterval = null;
+    };
+
+    btn.addEventListener("pointerdown", e => {
+        e.preventDefault();
+        if (typeof SoundFX !== "undefined") SoundFX.buttonClick();
+        nudgeSelectedPiece(dx, dy);
+
+        // Button dabaye rakhne par smoothly aage badhega
+        nudgeHoldTimer = setTimeout(() => {
+            nudgeHoldInterval = setInterval(() => nudgeSelectedPiece(dx, dy), 45);
+        }, 300);
+    });
+
+    btn.addEventListener("pointerup", stopHold);
+    btn.addEventListener("pointerleave", stopHold);
+    btn.addEventListener("pointercancel", stopHold);
+}
+
+bindFineNudgeButton("nudgeLeftBtn", -1, 0);
+bindFineNudgeButton("nudgeRightBtn", 1, 0);
+bindFineNudgeButton("nudgeUpBtn", 0, -1);
+bindFineNudgeButton("nudgeDownBtn", 0, 1);
 
 async function handleTangramShare(isWinShare = false) {
     if (typeof SoundFX !== "undefined") SoundFX.buttonClick();
