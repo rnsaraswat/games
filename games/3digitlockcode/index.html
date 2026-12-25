@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>3 Digit Lock Code Online - Puzzle Game | Ravindra Games Hub | RGH</title>
+    <meta name="description"
+        content="Play 3 digit lock code Puzzle online at Ravindra Games Hub. Improve your logic, concentration and problem-solving skills.">
+    <link rel="canonical" href="https://rnsaraswat.github.io/games/games/3digitlockcode/index.html">
+    <meta name="robots" content="index, follow, max-image-preview:large">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="3 digit lock code Online - Free 3 digit lock code Puzzle Game">
+    <meta property="og:description" content="Play free 3 digit lock code puzzles online at Ravindra Games Hub.">
+    <meta property="og:url" content="https://rnsaraswat.github.io/games/games/3digitlockcode/index.html">
+    <meta property="og:image" content="https://rnsaraswat.github.io/games/assets/images/3inARow_preview.png">
+
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="../../leaderboard/feedback.css" />
+    <link rel="stylesheet" href="../../leaderboard/reply-popup.css">
+    <link rel="stylesheet" href="../../leaderboard/firebasegbleaderboard.css" />
+    <link rel="stylesheet" href="../../leaderboard/lcleaderboard.css" />
+    <link rel="stylesheet" href="../../commoncss.css">
+    <link rel="manifest" href="../../manifest.json" />
+    <link rel="icon" href="data:;base64,iVBORw0KGgo=">
+    <meta name="theme-color" content="#6200ee" />
+    <script>
+        if ("serviceWorker" in navigator) {
+            navigator.serviceWorker.getRegistrations().then(regs => {
+                for (const reg of regs) {
+                    reg.unregister();
+                }
+            });
+        }
+    </script>
+</head>
+
+<body>
+    <div id="container">
+        <div class="main">
+            <!-- Left Panel -->
+            <div id="left" class="section">
+                <h1>🔒 Crack the Code</h1>
+                <div class="button-group">
+                    <button onclick="checkCode()">
+                        <span class="btn-icon">🔓</span> UNLOCK
+                    </button>
+                    <button onclick="openLevelsDialog()">
+                        <span class="btn-icon">⊞</span> LEVELS
+                    </button>
+                    <button onclick="showPauseDialog()">
+                        <span class="btn-icon">⏸</span> PAUSE
+                    </button>
+                    <!-- <button onclick="openModal('rulesModal')">
+                        <span class="btn-icon">📖</span> RULES
+                    </button> -->
+                    <button id="toggle-rules">📜View Rules</button>
+                    <button id="toggle-theme">☀️ Light</button>
+                    <button id="soundToggleBtn" onclick="toggleSound()" aria-label="Toggle Sound"
+                        title="Sound On/Off">🔊 Sound: On</button>
+                    <button class="button-primary" id="toggle-gb-leaderboard"
+                        onclick="openFirebaseGlobalLeaderboard()">🌍 Global Leaderboard</button>
+                    <button class="button-primary" id="toggle-lc-leaderboard" onclick="openLocalLeaderboard()">🏆 Local
+                        Leaderboard</button>
+                    <button class="button-primary" onclick="openFBFeedbackV2()">💬 Feedback</button>
+                    <button class="button-primary" onclick="shareCurrentGame()">
+                        <span class="btn-icon">📤</span> SHARE
+                    </button>
+                    <button class="button-primary"
+                        onclick="window.location.href='https://rnsaraswat.github.io/games/index.html'">🏠 Home</button>
+                    <!-- </div> -->
+                    <!-- <div> -->
+                    <!-- <section id="right"> -->
+                    <!-- 4 Info Cards Row (Required by script.js) -->
+                    <!-- <div class="info-row"> -->
+                    <!-- <div class="info-card"> -->
+                    <span class="info-icon">🚩</span>
+                    <span class="info-label">LEVEL</span>
+                    <span class="info-value" id="infoLevel">1/10000</span>
+                    <!-- </div> -->
+                    <!-- <div class="info-card"> -->
+                    <!-- <div> -->
+                    <span class="info-icon">⚡</span>
+                    <span class="info-label">DIFFICULTY</span>
+                    <span class="info-value" id="infoDifficulty">Easy</span>
+                    <!-- </div> -->
+                    <!-- <div class="info-card"> -->
+                    <span class="info-icon">⇄</span>
+                    <span class="info-label">MOVES</span>
+                    <span class="info-value" id="infoMoves">0</span>
+                    <!-- </div> -->
+                    <!-- <div class="info-card"> -->
+                    <span class="info-icon">⏱️</span>
+                    <span class="info-label">TIME</span>
+                    <span class="info-value" id="infoTime">00:00</span>
+                    <!-- </div> -->
+                    <!-- </div> -->
+                    <!-- </div> -->
+                    <!-- Feedback Message -->
+                    <div class="feedback-msg" id="feedbackMessage"></div>
+                    <!-- </section> -->
+                </div>
+            </div>
+            <!-- Right Panel -->
+
+
+            <!-- 3-Digit Wheel Panel -->
+            <div class="wheel-panel">
+                <div class="lock-header-icon">🔐</div>
+                <div class="wheels-row">
+                    <div class="digit-wheel">
+                        <button class="arrow-btn" id="up-0" onclick="changeDigit(0, 1)"
+                            title="Increase digit">▲</button>
+                        <div class="digit-box" id="digit-0">0</div>
+                        <button class="arrow-btn" id="down-0" onclick="changeDigit(0, -1)"
+                            title="Decrease digit">▼</button>
+                    </div>
+                    <div class="digit-wheel">
+                        <button class="arrow-btn" id="up-1" onclick="changeDigit(1, 1)"
+                            title="Increase digit">▲</button>
+                        <div class="digit-box" id="digit-1">0</div>
+                        <button class="arrow-btn" id="down-1" onclick="changeDigit(1, -1)"
+                            title="Decrease digit">▼</button>
+                    </div>
+                    <div class="digit-wheel">
+                        <button class="arrow-btn" id="up-2" onclick="changeDigit(2, 1)"
+                            title="Increase digit">▲</button>
+                        <div class="digit-box" id="digit-2">0</div>
+                        <button class="arrow-btn" id="down-2" onclick="changeDigit(2, -1)"
+                            title="Decrease digit">▼</button>
+                    </div>
+                </div>
+
+                <!-- Clues Header -->
+                <div class="clues-header">
+                    <div class="clues-title">💡 CLUES</div>
+                    <div class="clues-count" id="cluesCount">5 clues</div>
+                </div>
+
+                <!-- Clues List -->
+                <div class="clues-scroll">
+                    <div class="clues-grid" id="cluesGrid"></div>
+                </div>
+            </div>
+            </section>
+        </div>
+    </div>
+
+    <!-- Loading Screen -->
+    <div id="loadingScreen">
+        <div class="spinner"></div>
+        <p id="loadingText">Loading 10,000 Puzzles...</p>
+    </div>
+
+    <!-- Confetti Overlay -->
+    <canvas id="confettiCanvas"></canvas>
+
+    <!-- WIN DIALOG -->
+    <div class="modal-backdrop" id="winModal">
+        <div class="dialog-card" style="text-align: center;">
+            <div style="font-size: 3rem;">🔓</div>
+            <div class="dialog-title">Level Completed!</div>
+            <p id="winSummary" style="line-height: 1.6; font-size: 0.95rem;"></p>
+            <div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 8px;">
+                <button class="dialog-btn" onclick="shareWinResult()">📤 Share Result</button>
+                <button class="dialog-btn" id="nextLevelBtn" onclick="goToNextLevel()">➡ Next Level</button>
+                <button class="dialog-btn text-only" onclick="closeModal('winModal')">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PAUSE DIALOG -->
+    <div class="modal-backdrop" id="pauseModal">
+        <div class="dialog-card" style="text-align: center; padding: 32px 24px;">
+            <div style="font-size: 3.5rem;">⏸️</div>
+            <div class="dialog-title" style="font-size: 1.6rem;">Game Paused</div>
+            <p id="pauseLevelInfo" style="font-size: 1rem;"></p>
+            <div style="font-size: 0.9rem;">Paused at</div>
+            <div id="pauseTimeDisplay" style="font-size: 2.2rem; font-weight: 700;">00:00
+            </div>
+            <button class="dialog-btn" style="width: 100%; margin-top: 12px;" onclick="resumeGame()">▶
+                RESUME</button>
+        </div>
+    </div>
+
+    <div id="rulesPopup" class="rules-popup-window">
+        <div class="rules-header-section">
+            <span id="rulesCloseBtn" class="rules-popup-close">Close X</span>
+            <h2 class="rules-h2">Crack the Code - Rules</h2>
+        </div>
+        <div class="rules-content">
+            <p id="RulesBox"></p>
+        </div>
+    </div>
+
+    <!-- RULES DIALOG -->
+    <!-- <div class="modal-backdrop" id="rulesModal">
+        <div class="dialog-card">
+            <div class="dialog-title">Crack the Code - Rules</div>
+            <div class="rules-body">
+                <div>
+                    <h4>1. Objective</h4>
+                    <p>Find the hidden 3-digit code using the clues.</p>
+                </div>
+                <div>
+                    <h4>2. Digit Wheel</h4>
+                    <p>Use the up and down arrows to set each of the three digits from 0 to 9.</p>
+                </div>
+                <div>
+                    <h4>3. Read the Clues</h4>
+                    <p>Each clue shows a trial code and tells you how many digits are correct and how many are in
+                        the
+                        correct position.</p>
+                </div>
+                <div>
+                    <h4>4. Unlock</h4>
+                    <p>Press UNLOCK to check your selected code. Each submitted code counts as one move.</p>
+                </div>
+                <div>
+                    <h4>5. Levels</h4>
+                    <p>Complete a level to unlock the next level. Previously completed levels remain available.</p>
+                </div>
+                <div>
+                    <h4>6. Timer</h4>
+                    <p>The timer runs while you play and stops when the game is paused.</p>
+                </div>
+            </div>
+            <button class="dialog-btn" style="width: 100%;" onclick="closeModal('rulesModal')">CLOSE</button>
+        </div>
+    </div> -->
+
+    <div id="levelsModal" class="modal-backdrop">
+        <div class="dialog-card">
+            <div class="dialog-title">3 digit lock code (Levels)</div>
+            <div class="levels-controls">
+                <select class="difficulty-select" id="difficultySelect" onchange="renderLevelsGrid()">
+                    <option value="Easy">Easy</option>
+                    <option value="Medium">Medium</option>
+                    <option value="Hard">Hard</option>
+                    <option value="Expert">Expert</option>
+                </select>
+                <div class="range-badge" id="rangeBadge">0–2000</div>
+            </div>
+            <div class="legend-row">
+                <div class="legend-item"><span class="dot" style="background: #f97316;"></span> Current / next</div>
+                <div class="legend-item"><span class="dot" style="background: #10b981;"></span> Completed</div>
+                <div class="legend-item"><span class="dot" style="background: #64748b;"></span> Locked</div>
+            </div>
+            <div class="levels-grid" id="levelsGrid"></div>
+            <button class="dialog-btn outlined" style="width: 100%;" onclick="closeModal('levelsModal')">CLOSE</button>
+        </div>
+        <!-- <div class="popup-content">
+            <h1>3 Digit lock Code (Select Level)</h1>
+            <div>
+                <label>Difficulty:
+                    <select class="difficulty-select" id="difficultySelect" onchange="renderLevelsGrid()">
+                        <option value="Easy">Easy</option>
+                        <option value="Medium">Medium</option>
+                        <option value="Hard">Hard</option>
+                        <option value="Expert">Expert</option>
+                    </select>
+                </label>
+                <span id="rangeBadge">0–2000</span>
+            </div>
+            <div class="legend-row">
+                <div class="legend-item"><span class="dot" style="background: #f97316;"></span> Current / next</div>
+                <div class="legend-item"><span class="dot" style="background: #10b981;"></span> Completed</div>
+                <div class="legend-item"><span class="dot" style="background: #64748b;"></span> Locked</div>
+            </div> -->
+        <!-- <div id="levelsContainer" class="scroll-area"></div> -->
+        <!-- <div class="levels-grid" id="levelsGrid" class="scroll-area"></div> -->
+        <!-- <button class="dialog-btn outlined" style="width: 100%;" onclick="closeModal('levelsModal')">CLOSE</button> -->
+        <!-- <p id="loading" class="loading">Loading...</p> -->
+
+        <!-- </div> -->
+    </div>
+    <!-- LEVELS DIALOG -->
+    <!-- <div class="modal-backdrop" id="levelsModal">
+        <div class="dialog-card">
+            <div class="dialog-title">Levels</div>
+            <div class="levels-controls">
+                <select class="difficulty-select" id="difficultySelect" onchange="renderLevelsGrid()">
+                    <option value="Easy">Easy</option>
+                    <option value="Medium">Medium</option>
+                    <option value="Hard">Hard</option>
+                    <option value="Expert">Expert</option>
+                </select>
+                <div class="range-badge" id="rangeBadge">0–2000</div>
+            </div>
+            <div class="legend-row">
+                <div class="legend-item"><span class="dot" style="background: #f97316;"></span> Current / next</div>
+                <div class="legend-item"><span class="dot" style="background: #10b981;"></span> Completed</div>
+                <div class="legend-item"><span class="dot" style="background: #64748b;"></span> Locked</div>
+            </div>
+            <!-- <div class="levels-grid" id="levelsGrid"></div> -->
+    <button class="dialog-btn outlined" style="width: 100%;" onclick="closeModal('levelsModal')">CLOSE</button>
+    </div>
+    </div> -->
+    <div id="FB-feedbackModal" class="fb-container">
+    </div>
+    <!-- ==========================================
+   REPLY POPUP
+   यह FB-feedbackModal के अंदर नहीं है
+========================================== -->
+    <div id="replyPopup" class="reply-popup" aria-hidden="true">
+        <div class="reply-popup-content">
+            <div class="reply-header">
+                <h2>💬 Replies</h2>
+                <button type="button" id="replyCloseBtn">
+                    ✕
+                </button>
+            </div>
+            <div id="replyList" class="reply-list">
+            </div>
+            <div class="reply-form">
+                <input id="replyName" type="text" maxlength="60" placeholder="Your name">
+                <textarea id="replyMessage" maxlength="1000" placeholder="Write reply..."></textarea>
+                <button type="button" id="replySendBtn">
+                    Send Reply
+                </button>
+            </div>
+        </div>
+    </div>
+    <div id="lcLeaderboardModal" class="lc-main-container"></div>
+    <div id="firebaseLeaderboardModal" class="firebase-main-container"></div>
+    <script type="module" src="../../leaderboard/feedback-controller.js"></script>
+    <script type="module" src="../../leaderboard/feedback-ui.js"></script>
+    <script type="module" src="../../leaderboard/feedback-firestore.js"></script>
+    <script type="module" src="../../leaderboard/reply-popup.js"></script>
+
+    <script type="module" src="../../leaderboard/firebasegbleaderboard.js"></script>
+    <script type="module" src="../../leaderboard/lcleaderboard.js"></script>
+    <script type="module" src="../../shareimage.js"></script>
+    <script type="module" src="js/script.js"></script>
+    <script type="module" src="js/rules.js"></script>
+    <script type="module" src="../../leaderboard/leaderboard-controller.js"></script>
+    <script>
+        document.getElementById("FB-feedbackModal").style.display = 'none';
+        document.getElementById("lcLeaderboardModal").style.display = 'none';
+        document.getElementById("firebaseLeaderboardModal").style.display = 'none';
+        // document.getElementById("winText").style.display = 'none';
+        document.getElementById("rulesPopup").style.display = 'none';
+
+        const themeToggle = document.getElementById('toggle-theme');
+        function setTheme(t) {
+            if (t === 'dark') {
+                document.documentElement.setAttribute('data-theme', 'dark');
+                localStorage.setItem('rg_theme', t);
+                themeToggle.textContent = '☀️ Light'
+            }
+            if (t === 'light') {
+                document.documentElement.setAttribute('data-theme', 'light');
+                localStorage.setItem('rg_theme', t);
+                themeToggle.textContent = '🌙 Dark'
+            }
+        }
+        if (themeToggle) themeToggle.addEventListener('click', () => setTheme(localStorage.getItem('rg_theme') === 'dark' ? 'light' : 'dark'));
+        setTheme(localStorage.getItem('rg_theme') === 'dark' ? 'dark' : 'light');
+
+        function openFirebaseGlobalLeaderboard() {
+            document.getElementById("firebaseLeaderboardModal").style.display = 'flex';
+        };
+
+        function closeFirebaseGlobalLeaderboard() {
+            if (typeof window.stopLeaderboard === "function") {
+                window.stopLeaderboard();
+            }
+            document.getElementById("firebaseLeaderboardModal").style.display = 'none';
+        };
+
+        fetch('../../leaderboard/firebasegbleaderboard.html')
+            .then(response => response.text())
+            .then(htmlText => {
+                document.getElementById('firebaseLeaderboardModal').innerHTML = htmlText;
+                document.getElementById("firebaseLeaderboardModal").style.display = 'none';
+
+                setTimeout(() => {
+                    if (window.initLeaderboard) {
+                        window.initLeaderboard();
+                    } else {
+                        console.error("initLeaderboard not found");
+                    }
+                }, 500);
+            });
+
+        function openLocalLeaderboard() {
+            document.getElementById("lcLeaderboardModal").style.display = 'flex';
+        };
+
+        function closeLocalLeaderboard() {
+            document.getElementById("lcLeaderboardModal").style.display = 'none';
+        };
+
+        function clearLLB() {
+            if (confirm("Do you realy Want to Remove all games local Leaderboard data?")) {
+                localStorage.removeItem('leaderboard');
+                alert("All games Local Leaderboard Data is Cleared");
+                textToSpeechEng('Local Leaderboard data cleared');
+            }
+        };
+
+        fetch('../../leaderboard/lcleaderboard.html')
+            .then(response => response.text())
+            .then(htmlText => {
+                document.getElementById('lcLeaderboardModal').innerHTML = htmlText;
+                document.getElementById("lcLeaderboardModal").style.display = 'none';
+            });
+
+        function openFBFeedbackV2() {
+            const modal = document.getElementById("FB-feedbackModal");
+            if (!modal) {
+                console.error("FB-feedbackModal not found");
+                return;
+            }
+            modal.style.display = "flex";
+        }
+
+        function closeFBFeedback() {
+            const modal = document.getElementById("FB-feedbackModal");
+            if (!modal) return;
+            modal.style.display = "none";
+        }
+
+        fetch('../../leaderboard/feedback.html')
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error("Feedback HTML load failed: " + response.status);
+                }
+                return response.text();
+            })
+            .then(htmlText => {
+                const modal = document.getElementById("FB-feedbackModal");
+                if (!modal) {
+                    console.error("FB-feedbackModal not found");
+                    return;
+                }
+                modal.innerHTML = htmlText;
+                modal.style.display = "none";
+            })
+            .catch(error => {
+                console.error("Feedback V2 load error:", error);
+            });
+
+        (async () => {
+            const GAME_NAME = "3 digit lock code";
+            const GAME_SHORT = "3digitlockcode";
+
+            const res = await fetch("../../manifest.json");
+            const manifest = await res.json();
+
+            manifest.short_name = GAME_SHORT;
+            manifest.name = GAME_NAME;
+
+            manifest.start_url = 'https://rnsaraswat.github.io/games/games/3digitlockcode/index.html';
+            manifest.scope = 'https://rnsaraswat.github.io/games/games/3digitlockcode/index.html';
+
+            manifest.icons = manifest.icons.map(icon => ({
+                ...icon,
+                src: new URL(icon.src, location.origin).href
+            }));
+
+            const blob = new Blob(
+                [JSON.stringify(manifest)],
+                { type: "application/json" }
+            );
+
+            const url = URL.createObjectURL(blob);
+
+            const link = document.createElement("link");
+            link.rel = "manifest";
+            link.href = url;
+            document.head.appendChild(link);
+        })();
+
+    </script>
+
+    <script>
+        if ("serviceWorker" in navigator) {
+            window.addEventListener("load", () => {
+                navigator.serviceWorker
+                    .register("../../sw.js")
+                    .then(() => console.log("SW registered"))
+                    .catch((err) => console.log("SW error", err));
+            });
+        }
+    </script>
+</body>
+
+</html>
